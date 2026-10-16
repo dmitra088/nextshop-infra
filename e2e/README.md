@@ -1,0 +1,59 @@
+# NextShop e2e
+
+Playwright tests that check the running system against [`docs/contracts.md`](../docs/contracts.md). They start
+nothing themselves: bring the stack up with `npm run dev` first, then run them from the workspace root.
+
+```sh
+npx playwright install chromium     # once per machine
+npm run e2e                         # every test, both projects
+npm run e2e -- --project=desktop    # one project
+npm run e2e -- tests/routing.spec.ts
+npx playwright test --list -c e2e/playwright.config.ts   # list without running
+```
+
+## Projects
+
+| Project | Viewport | Notes |
+|---|---|---|
+| `desktop` | 1440 × 900 | Chromium. Runs everything, including the `@http` request-only tests. |
+| `mobile` | 375 × 812 | Chromium with Pixel 7 touch/mobile emulation. Skips `@http` tests (they'd only repeat). |
+
+The `list` reporter prints results. Failures keep a screenshot and a trace in `e2e/test-results/` (gitignored); open a
+trace with `npx playwright show-trace e2e/test-results/<test>/trace.zip`. The first run after `npm run dev` starts is
+slower, because `next dev` compiles each route on its first request (hence the 60 s test timeout).
+
+## Tests
+
+| File | What it checks | Needs |
+|---|---|---|
+| `tests/routing.spec.ts` | Health paths (through the gateway and on each zone's port), 404 `Not served by the <zone> zone.` for other apps' paths, segment-aware prefixes, 307 to `/login?next=` or `/admin/login?next=`, public paths, sign-in pages ignoring a bare cookie | The stack |
+| `tests/guards.spec.ts` | A junk session cookie ends on the sign-in page without a redirect loop | The stack |
+| `tests/sessions.spec.ts` | Signed-in customer and admin access, customer refused at `/admin`, sign-out | The accounts below; skipped otherwise |
+| `tests/screenshots.spec.ts` | Captures every route in light and dark at both widths into `e2e/screenshots/<project>/<theme>/` for comparison with the design ([docs/screens.md](../docs/screens.md)). Asserts nothing about the UI; fails only on 5xx. | `E2E_SCREENSHOTS=1`; signed-in groups need the accounts below |
+
+`tests/contract.ts` copies the parts of the contract the tests use (ports, health paths, protected and public paths).
+It is deliberately not imported from web-kit, so drift between web-kit, the Caddyfiles and the contract fails here.
+
+## Environment
+
+| Variable | Default | Use |
+|---|---|---|
+| `E2E_BASE_URL` | `http://localhost:3000` | Where the gateway is. Pointing it at CloudFront skips the zone-port and outbox checks. |
+| `E2E_CUSTOMER_EMAIL`, `E2E_CUSTOMER_PASSWORD` | unset | An allowlisted customer with a password, for `sessions.spec.ts`. |
+| `E2E_ADMIN_EMAIL`, `E2E_ADMIN_PASSWORD` | unset | An admin from `npm run admin:create`, for `sessions.spec.ts`. Scripted: `printf '%s\n' "$E2E_ADMIN_PASSWORD" \| npm run admin:create -- --email "$E2E_ADMIN_EMAIL" --name "E2E Admin" --password-stdin` |
+| `NEXTSHOP_MAIL_OUTBOX` | `services/auth-service/.mail/outbox.jsonl` | Where `readLatestResetLink()` reads mail. |
+| `E2E_SCREENSHOTS` | unset | `1` turns on `screenshots.spec.ts`: `E2E_SCREENSHOTS=1 npm run e2e -- tests/screenshots.spec.ts`. |
+
+## Helpers (`tests/helpers.ts`)
+
+- `setTheme(page, "dark" | "light", { reload? })` sets the `nextshop-theme` cookie (call it before `page.goto`).
+- `readLatestResetLink({ email?, after?, timeoutMs? })` waits for the newest password-reset link in the local mail
+  outbox (auth-service with `MAIL_TRANSPORT=console` and `MAIL_OUTBOX_FILE=.mail/outbox.jsonl`). Take `outboxSize()`
+  before triggering a reset and pass it as `after`. `resetTokenFromLink(link)` pulls the token out of either link
+  form.
+- `seedCheckoutCookies(page)` writes the `cart` and `checkout` cookies in their contract shapes (product 1 in the cart,
+  the design's demo address, a card ending 4242), so a test can open any checkout step directly.
+- `zoneOrigin(zone)`, `isLocalRun()`, `workspaceRoot()`, `readOutbox()`.
+
+UI flows (register, reset, checkout) belong in new spec files once the screens settle; keep contract checks in the
+files above.

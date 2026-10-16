@@ -1,0 +1,199 @@
+# Reusable deploy for every NextShop app repo. Each app's .github/workflows/deploy.yml calls it:
+#
+#   jobs:
+#     deploy:
+#       if: vars.DEPLOY_ENABLED == 'true'
+#       permissions: { contents: read, packages: read, id-token: write }
+#       uses: dmitra088/nextshop-infra/.github/workflows/deploy-app.yml@main
+#       with: { app: storefront, health-path: /healthz }
+#
+# It builds the caller's image for linux/arm64, pushes it to ECR as sha-<commit>, runs the nextshop-deploy SSM
+# document on the host (deploy/bin/deploy.sh: pull, recreate, healthcheck, roll back on failure) and finally checks
+# the app's health path through CloudFront for the new commit SHA. Permissions come from the caller.
+name: deploy-app
+
+on:
+  workflow_call:
+    inputs:
+      app:
+        description: storefront, checkout, account, admin, auth-service, catalog-service or order-service
+        type: string
+        required: true
+      health-path:
+        description: The app's health path on the public origin, e.g. /healthz or /checkout-static/healthz
+        type: string
+        required: true
+      context:
+        description: Docker build context in the calling repo
+        type: string
+        default: "."
+
+# Set these once from the CloudFormation stack outputs (aws/stack.yaml). While DEPLOY_ROLE_ARN is empty every AWS
+# step is skipped; the image is still built (not pushed), so the Dockerfile stays tested.
+env:
+  AWS_REGION: "" # e.g. ap-south-1
+  AWS_ACCOUNT_ID: "" # 12 digits
+  DEPLOY_ROLE_ARN: "" # output DeployRoleArn
+  ECR_REGISTRY: "" # output EcrRegistry (empty: taken from the ECR login)
+  INSTANCE_ID: "" # output InstanceId (empty: read from SSM /nextshop/prod/instance-id)
+  PUBLIC_URL: "" # output PublicUrl (empty: read from SSM /nextshop/prod/public-url)
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  deploy:
+    name: deploy ${{ inputs.app }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    concurrency:
+      group: deploy-${{ inputs.app }}
+      cancel-in-progress: false
+    steps:
+      - name: Check inputs and configuration
+        id: cfg
+        env:
+          APP: ${{ inputs.app }}
+          HEALTH_PATH: ${{ inputs.health-path }}
+        run: |
+          case "$APP" in
+            storefront | checkout | account | admin | auth-service | catalog-service | order-service) ;;
+            *) echo "::error::unknown app '$APP'"; exit 1 ;;
+          esac
+          case "$HEALTH_PATH" in
+            /*) ;;
+            *) echo "::error::health-path must start with /"; exit 1 ;;
+          esac
+          echo "tag=sha-$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          if [ -z "$DEPLOY_ROLE_ARN" ]; then
+            echo "::notice title=AWS steps skipped::DEPLOY_ROLE_ARN is empty in nextshop-infra/.github/workflows/deploy-app.yml, so the image is built but not pushed or deployed."
+            echo "aws=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$AWS_REGION" ]; then
+            echo "::error::AWS_REGION is empty in nextshop-infra/.github/workflows/deploy-app.yml"
+            exit 1
+          else
+            echo "aws=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Configure AWS credentials (OIDC)
+        if: steps.cfg.outputs.aws == 'true'
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ env.DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: deploy-${{ inputs.app }}-${{ github.run_id }}
+
+      - name: Log in to ECR
+        id: ecr
+        if: steps.cfg.outputs.aws == 'true'
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Ensure the AWS CLI
+        if: steps.cfg.outputs.aws == 'true'
+        run: |
+          if ! command -v aws >/dev/null; then
+            curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" -o "$RUNNER_TEMP/awscliv2.zip"
+            unzip -q "$RUNNER_TEMP/awscliv2.zip" -d "$RUNNER_TEMP"
+            sudo "$RUNNER_TEMP/aws/install"
+          fi
+          aws --version
+
+      - name: Resolve the image, instance and public URL
+        id: target
+        if: steps.cfg.outputs.aws == 'true'
+        env:
+          APP: ${{ inputs.app }}
+          LOGIN_REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          registry=${ECR_REGISTRY:-$LOGIN_REGISTRY}
+          instance=${INSTANCE_ID:-$(aws ssm get-parameter --name /nextshop/prod/instance-id --query Parameter.Value --output text)}
+          url=${PUBLIC_URL:-$(aws ssm get-parameter --name /nextshop/prod/public-url --query Parameter.Value --output text)}
+          {
+            echo "image=$registry/nextshop/$APP"
+            echo "instance=$instance"
+            echo "url=${url%/}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build the image (push when AWS is configured)
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ inputs.context }}
+          platforms: linux/arm64
+          push: ${{ steps.cfg.outputs.aws == 'true' }}
+          tags: ${{ steps.cfg.outputs.aws == 'true' && format('{0}:{1}', steps.target.outputs.image, steps.cfg.outputs.tag) || format('nextshop/{0}:{1}', inputs.app, steps.cfg.outputs.tag) }}
+          build-args: GIT_SHA=${{ github.sha }}
+          secrets: npm_token=${{ secrets.GITHUB_TOKEN }}
+          cache-from: type=gha,scope=${{ inputs.app }}
+          cache-to: type=gha,mode=max,scope=${{ inputs.app }}
+          provenance: false
+
+      - name: Deploy on the host (SSM nextshop-deploy)
+        if: steps.cfg.outputs.aws == 'true'
+        env:
+          APP: ${{ inputs.app }}
+          TAG: ${{ steps.cfg.outputs.tag }}
+          INSTANCE: ${{ steps.target.outputs.instance }}
+        run: |
+          command_id=$(aws ssm send-command \
+            --document-name nextshop-deploy \
+            --instance-ids "$INSTANCE" \
+            --parameters "{\"app\":[\"$APP\"],\"tag\":[\"$TAG\"]}" \
+            --comment "deploy $APP $TAG (run $GITHUB_RUN_ID)" \
+            --query Command.CommandId --output text)
+          echo "SSM command $command_id on $INSTANCE"
+          # The CLI's built-in waiter gives up after 100 s; a deploy can wait up to 15 min for the host lock.
+          status=Pending
+          deadline=$((SECONDS + 900))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            sleep 10
+            status=$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE" \
+              --query Status --output text 2>/dev/null || echo Pending)
+            echo "$(date -u +%T) $status"
+            case "$status" in Success | Failed | TimedOut | Cancelled) break ;; esac
+          done
+          echo "::group::host output"
+          aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE" \
+            --query StandardOutputContent --output text || true
+          echo "::endgroup::"
+          echo "::group::host errors"
+          aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE" \
+            --query StandardErrorContent --output text || true
+          echo "::endgroup::"
+          if [ "$status" != Success ]; then
+            echo "::error::nextshop-deploy finished with status $status"
+            exit 1
+          fi
+
+      - name: Smoke test through CloudFront
+        if: steps.cfg.outputs.aws == 'true'
+        env:
+          APP: ${{ inputs.app }}
+          URL: ${{ steps.target.outputs.url }}${{ inputs.health-path }}
+        run: |
+          # Health routes return {"ok":true,"service":...,"sha":"<GIT_SHA>"}; auth-service's /api/auth/ok has no sha.
+          for attempt in $(seq 1 12); do
+            code=$(curl -sS -o "$RUNNER_TEMP/health.json" -w '%{http_code}' --max-time 15 --retry 2 --retry-all-errors "$URL" || echo 000)
+            if [ "$code" = 200 ] && [ "$APP" = auth-service ]; then
+              echo "$URL -> 200"
+              exit 0
+            elif [ "$code" = 200 ]; then
+              sha=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("sha", ""))' "$RUNNER_TEMP/health.json" 2>/dev/null || true)
+              if [ "$sha" = "$GITHUB_SHA" ]; then
+                echo "$URL -> 200, sha $sha"
+                exit 0
+              fi
+              echo "attempt $attempt: sha '$sha', want $GITHUB_SHA"
+            else
+              echo "attempt $attempt: HTTP $code"
+            fi
+            sleep 10
+          done
+          echo "::error::$URL never answered 200 with sha $GITHUB_SHA"
+          exit 1

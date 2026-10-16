@@ -1,0 +1,4 @@
+# Caddyfiles use tabs (the `caddy fmt` style); everything else follows the root .editorconfig.
+[Caddyfile]
+indent_style = tab
+indent_size = 4

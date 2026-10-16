@@ -1,0 +1,81 @@
+# nextshop-infra checks: the CloudFormation template, the host and dev shell scripts, both Caddyfiles, both compose
+# files, the workflows themselves, and the routes contract (Caddyfiles vs ZONES/SERVICES in web-kit).
+name: ci
+
+on:
+  pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: cfn-lint
+        run: |
+          pip install --quiet cfn-lint==1.57.2
+          cfn-lint aws/stack.yaml
+
+      - name: shellcheck
+        run: |
+          docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.11.0 -x \
+            deploy/bin/*.sh deploy/postgres/*.sh deploy/postgres/initdb/*.sh dev/postgres/initdb/*.sh aws/*.sh
+
+      - name: caddy validate
+        run: |
+          docker run --rm -v "$PWD/dev:/etc/caddy:ro" caddy:2-alpine \
+            caddy validate --config /etc/caddy/Caddyfile
+          docker run --rm -e ORIGIN_VERIFY=ci-placeholder-origin-secret-0123456789 -v "$PWD/deploy:/etc/caddy:ro" \
+            caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
+
+      - name: docker compose config
+        run: |
+          docker compose -f dev/compose.yml config --quiet
+          sudo mkdir -p /srv/nextshop/env
+          for app in caddy postgres auth-service storefront checkout account admin catalog-service order-service; do
+            sudo touch "/srv/nextshop/env/$app.env"
+          done
+          printf 'ECR_REGISTRY=123456789012.dkr.ecr.ap-south-1.amazonaws.com\n' > "$RUNNER_TEMP/images.env"
+          docker compose -p nextshop --project-directory deploy -f deploy/compose.yml \
+            --env-file "$RUNNER_TEMP/images.env" --profile phase2 config --quiet
+
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://npm.pkg.github.com
+          scope: "@dmitra088"
+
+      - name: Routes contract (Caddyfiles vs web-kit ZONES/SERVICES)
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Only the published web-kit (no peers: zones.js has no imports), outside the workspace root.
+          npm install --prefix "$RUNNER_TEMP/web-kit" --no-save --no-package-lock --omit=peer --ignore-scripts \
+            @dmitra088/nextshop-web-kit
+          WEB_KIT_DIR="$RUNNER_TEMP/web-kit/node_modules/@dmitra088/nextshop-web-kit" node scripts/check-routes.mjs

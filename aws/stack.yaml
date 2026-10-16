@@ -1,0 +1,954 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  NextShop: one EC2 host running Docker Compose behind CloudFront, with ECR repositories, a backup and deploy bucket,
+  SSM parameters and Run Command documents, the SES sender, a cost budget and the GitHub OIDC deploy roles. Create the
+  stack once from the console; nextshop-infra's stack-deploy workflow applies later changes.
+
+Metadata:
+  cfn-lint:
+    config:
+      # W2506 wants AmiId typed AWS::EC2::Image::Id. It stays a plain String on purpose: CloudFormation re-validates
+      # AWS-specific parameter types on every update, so an AMI AWS later retires would block routine updates, and
+      # changing the value replaces the instance.
+      ignore_checks: [W2506]
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: { default: Host }
+        Parameters: [InstanceType, AmiId, AvailabilityZone]
+      - Label: { default: CloudFront }
+        Parameters: [CloudFrontPrefixListId, OriginVerifySecret]
+      - Label: { default: Email and cost alerts }
+        Parameters: [MailFromAddress, AlertEmail, MonthlyBudgetUsd]
+      - Label: { default: GitHub Actions }
+        Parameters: [GitHubOwner, GitHubOwnerId, ExistingGitHubOidcProviderArn]
+
+Parameters:
+  InstanceType:
+    Type: String
+    Default: t4g.small
+    AllowedValues: [t4g.small, t3.small]
+    Description: >-
+      t4g.small is arm64, like the images CI builds. t3.small (x86_64) also needs an x86_64 AmiId and amd64 images.
+  AmiId:
+    Type: String
+    AllowedPattern: ^ami-[0-9a-f]{8,17}$
+    Description: >-
+      Amazon Linux 2023 arm64 AMI, pinned so stack updates never replace the instance. Latest, from CloudShell:
+      aws ssm get-parameter --name /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64
+      --query Parameter.Value --output text
+  AvailabilityZone:
+    Type: String
+    Default: ""
+    Description: Optional AZ for the subnet, instance and data volume. Empty means the region's first AZ.
+  CloudFrontPrefixListId:
+    Type: String
+    AllowedPattern: ^pl-[0-9a-f]{8,17}$
+    Description: >-
+      CloudFront's origin-facing managed prefix list in this region (the only source allowed to reach port 80). From
+      CloudShell: aws ec2 describe-managed-prefix-lists --filters
+      Name=prefix-list-name,Values=com.amazonaws.global.cloudfront.origin-facing
+      --query 'PrefixLists[0].PrefixListId' --output text
+  OriginVerifySecret:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+    MaxLength: 128
+    AllowedPattern: ^[A-Za-z0-9_-]+$
+    Description: >-
+      Value of the X-Origin-Verify header CloudFront adds to every origin request; Caddy answers 403 without it.
+      Generate one with: openssl rand -hex 32
+  MailFromAddress:
+    Type: String
+    AllowedPattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
+    Description: Sender for password-reset email. SES emails this address a verification link.
+  AlertEmail:
+    Type: String
+    AllowedPattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
+    Description: Budget alerts go to this address.
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 25
+    MinValue: 1
+    Description: Monthly cost budget in USD, before credits. Alerts at 80% actual and 100% forecast.
+  GitHubOwner:
+    Type: String
+    Default: dmitra088
+    Description: GitHub account that owns the nextshop-* repositories.
+  GitHubOwnerId:
+    Type: String
+    Default: "44958223"
+    AllowedPattern: ^[0-9]+$
+    Description: Numeric id of that GitHub account (gh api users/<owner> --jq .id).
+  ExistingGitHubOidcProviderArn:
+    Type: String
+    Default: ""
+    Description: >-
+      ARN of this account's token.actions.githubusercontent.com OIDC provider if one already exists (an account can
+      have only one). Leave empty to create it.
+
+Conditions:
+  CreateGitHubOidcProvider: !Equals [!Ref ExistingGitHubOidcProviderArn, ""]
+  UseFirstAvailabilityZone: !Equals [!Ref AvailabilityZone, ""]
+  IsUsEast1: !Equals [!Ref "AWS::Region", us-east-1]
+
+Resources:
+  # ---------------------------------------------------------------- network: one public subnet, no NAT
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.42.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - { Key: Name, Value: nextshop }
+        - { Key: App, Value: nextshop }
+
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+        - { Key: Name, Value: nextshop }
+        - { Key: App, Value: nextshop }
+
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+
+  PublicSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.42.0.0/24
+      AvailabilityZone: !If [UseFirstAvailabilityZone, !Select [0, !GetAZs ""], !Ref AvailabilityZone]
+      MapPublicIpOnLaunch: false
+      Tags:
+        - { Key: Name, Value: nextshop-public }
+        - { Key: App, Value: nextshop }
+
+  RouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - { Key: Name, Value: nextshop-public }
+        - { Key: App, Value: nextshop }
+
+  DefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties:
+      RouteTableId: !Ref RouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  SubnetRouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnet
+      RouteTableId: !Ref RouteTable
+
+  HostSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: NextShop host - HTTP from CloudFront only. No SSH; use Session Manager.
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - Description: CloudFront origin-facing servers
+          IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          SourcePrefixListId: !Ref CloudFrontPrefixListId
+      SecurityGroupEgress:
+        - Description: Outbound to ECR, S3, SSM, SES and package mirrors
+          IpProtocol: "-1"
+          CidrIp: 0.0.0.0/0
+      Tags:
+        - { Key: Name, Value: nextshop-host }
+        - { Key: App, Value: nextshop }
+
+  # ---------------------------------------------------------------- the host
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: nextshop-instance
+      Description: NextShop EC2 host
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: nextshop-host
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: EcrLogin
+                Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: "*"
+              - Sid: EcrPull
+                Effect: Allow
+                Action: [ecr:BatchGetImage, ecr:GetDownloadUrlForLayer, ecr:BatchCheckLayerAvailability]
+                Resource: !Sub arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/nextshop/*
+              - Sid: ReadConfig
+                Effect: Allow
+                Action: [ssm:GetParametersByPath, ssm:GetParameters, ssm:GetParameter]
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/nextshop/prod
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/nextshop/prod/*
+              - Sid: DecryptConfigViaSsm
+                Effect: Allow
+                Action: kms:Decrypt
+                Resource: !Sub arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub ssm.${AWS::Region}.amazonaws.com
+              - Sid: ReadDeployFolderAndBackups
+                Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub ${Bucket.Arn}/deploy/*
+                  - !Sub ${Bucket.Arn}/backups/*
+              - Sid: ListDeployFolderAndBackups
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt Bucket.Arn
+                Condition:
+                  StringLike:
+                    s3:prefix: [deploy/*, backups/*]
+              - Sid: PutBackupsOnly
+                Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub ${Bucket.Arn}/backups/*
+              - Sid: SendMailAsMailFrom
+                Effect: Allow
+                Action: [ses:SendEmail, ses:SendRawEmail]
+                Resource: !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*
+                Condition:
+                  StringEquals:
+                    ses:FromAddress: !Ref MailFromAddress
+      Tags:
+        - { Key: App, Value: nextshop }
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      InstanceProfileName: nextshop-instance
+      Roles: [!Ref InstanceRole]
+
+  # pgdata, env files and image tags live here, so they survive instance replacement.
+  DataVolume:
+    Type: AWS::EC2::Volume
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      AvailabilityZone: !GetAtt PublicSubnet.AvailabilityZone
+      Size: 10
+      VolumeType: gp3
+      Encrypted: true
+      Tags:
+        - { Key: Name, Value: nextshop-data }
+        - { Key: App, Value: nextshop }
+
+  Instance:
+    Type: AWS::EC2::Instance
+    DependsOn: [DefaultRoute, SubnetRouteTableAssociation]
+    Properties:
+      ImageId: !Ref AmiId
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref InstanceProfile
+      SubnetId: !Ref PublicSubnet
+      SecurityGroupIds: [!Ref HostSecurityGroup]
+      CreditSpecification:
+        CPUCredits: standard
+      MetadataOptions:
+        HttpEndpoint: enabled
+        HttpTokens: required
+        HttpPutResponseHopLimit: 2 # containers (auth-service's SES client) sit one hop away
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeSize: 20
+            VolumeType: gp3
+            Encrypted: true
+            DeleteOnTermination: true
+      PropagateTagsToVolumeOnCreation: true
+      Tags:
+        - { Key: Name, Value: nextshop }
+        - { Key: App, Value: nextshop }
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          # NextShop host bootstrap: runs once, on the instance's first boot. Log: /var/log/nextshop-bootstrap.log
+          set -euxo pipefail
+          exec > >(tee -a /var/log/nextshop-bootstrap.log) 2>&1
+          COMPOSE_VERSION=v5.5.1
+          COMPOSE_SHA256_aarch64=732e3a84c1a0f67256ce80bc2598a24546b10ca05f9faa97efceb1171ece2ef7
+          COMPOSE_SHA256_x86_64=db1889184726840f75c4f9c001048430d4f25b3be3cb084d3ddd762bc0aed576
+
+          imds() {
+            local token
+            token=$(curl -fsS -m 5 -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 300' http://169.254.169.254/latest/api/token)
+            curl -fsS -m 5 -H "X-aws-ec2-metadata-token: $token" "http://169.254.169.254/latest/meta-data/$1"
+          }
+
+          # 1. The subnet assigns no public IP, so there's no internet until the Elastic IP is associated.
+          for _ in $(seq 1 120); do imds public-ipv4 >/dev/null 2>&1 && break; sleep 5; done
+          imds public-ipv4
+
+          # 2. 2 GiB of swap, used only under memory pressure.
+          if [ ! -f /swapfile ]; then
+            dd if=/dev/zero of=/swapfile bs=1M count=2048 status=none
+            chmod 600 /swapfile
+            mkswap /swapfile
+          fi
+          grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap defaults 0 0' >> /etc/fstab
+          swapon /swapfile 2>/dev/null || true
+          echo 'vm.swappiness = 10' > /etc/sysctl.d/90-nextshop.conf
+          sysctl --system >/dev/null
+
+          # 3. Docker, a pinned and checksummed Compose plugin (AL2023 doesn't package it), and cron.
+          for _ in 1 2 3 4 5 6; do dnf install -y docker cronie && break; sleep 20; done
+          rpm -q docker cronie
+          ARCH=$(uname -m)
+          case $ARCH in
+            aarch64) SUM=$COMPOSE_SHA256_aarch64 ;;
+            x86_64) SUM=$COMPOSE_SHA256_x86_64 ;;
+            *) echo "unsupported architecture $ARCH"; exit 1 ;;
+          esac
+          curl -fsSL --retry 5 -o /tmp/docker-compose "https://github.com/docker/compose/releases/download/$COMPOSE_VERSION/docker-compose-linux-$ARCH"
+          echo "$SUM  /tmp/docker-compose" | sha256sum -c -
+          install -D -m 0755 /tmp/docker-compose /usr/local/lib/docker/cli-plugins/docker-compose
+          install -d /etc/docker
+          cat > /etc/docker/daemon.json <<'JSON'
+          {
+            "log-driver": "local",
+            "log-opts": { "max-size": "10m", "max-file": "3" },
+            "live-restore": true
+          }
+          JSON
+          systemctl enable --now docker crond amazon-ssm-agent
+          docker compose version
+
+          # 4. The data volume at /srv/nextshop. Format it only if it has no filesystem yet; nofail keeps a bad
+          #    attachment from blocking boot (the host scripts refuse to run without the mount).
+          VOLUME_ID=${DataVolume}
+          DEVICE=/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_$(echo "$VOLUME_ID" | tr -d -)
+          for _ in $(seq 1 120); do [ -e "$DEVICE" ] && break; sleep 5; done
+          DEVICE=$(readlink -f "$DEVICE")
+          blkid "$DEVICE" || mkfs.xfs -L nextshop-data "$DEVICE"
+          UUID=$(blkid -s UUID -o value "$DEVICE")
+          mkdir -p /srv/nextshop
+          grep -q "UUID=$UUID" /etc/fstab || echo "UUID=$UUID /srv/nextshop xfs defaults,nofail 0 2" >> /etc/fstab
+          systemctl daemon-reload
+          mountpoint -q /srv/nextshop || mount /srv/nextshop
+          mkdir -p /srv/nextshop/pgdata /srv/nextshop/caddy/data /srv/nextshop/caddy/config /opt/nextshop/bin
+          install -d -m 0700 /srv/nextshop/env
+          [ -f /srv/nextshop/images.env ] || echo "ECR_REGISTRY=${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com" > /srv/nextshop/images.env
+
+          # 5. Settings for the host scripts, which the nextshop-sync document puts in /opt/nextshop/bin.
+          install -d -m 0755 /etc/nextshop
+          printf 'AWS_REGION=%s\nNEXTSHOP_BUCKET=%s\n' "${AWS::Region}" "${Bucket}" > /etc/nextshop/host.env
+
+          # 6. Nightly Postgres backup to S3 at 20:30 UTC (02:00 IST).
+          cat > /etc/cron.d/nextshop-backup <<'CRON'
+          SHELL=/bin/bash
+          PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+          30 20 * * * root flock -n /run/nextshop-backup.lock bash /opt/nextshop/bin/backup.sh >> /var/log/nextshop-backup.log 2>&1
+          CRON
+          chmod 0644 /etc/cron.d/nextshop-backup
+          printf '/var/log/nextshop-*.log {\n  weekly\n  rotate 4\n  compress\n  missingok\n  notifempty\n}\n' > /etc/logrotate.d/nextshop
+          echo "nextshop bootstrap complete"
+
+  DataVolumeAttachment:
+    Type: AWS::EC2::VolumeAttachment
+    Properties:
+      Device: /dev/sdf
+      InstanceId: !Ref Instance
+      VolumeId: !Ref DataVolume
+
+  ElasticIp:
+    Type: AWS::EC2::EIP
+    DependsOn: GatewayAttachment
+    Properties:
+      Domain: vpc
+      Tags:
+        - { Key: Name, Value: nextshop }
+        - { Key: App, Value: nextshop }
+
+  ElasticIpAssociation:
+    Type: AWS::EC2::EIPAssociation
+    Properties:
+      AllocationId: !GetAtt ElasticIp.AllocationId
+      InstanceId: !Ref Instance
+
+  # ---------------------------------------------------------------- CloudFront (pay-as-you-go, no flat-rate plan)
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: NextShop
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: PriceClass_200 # includes India
+        Origins:
+          - Id: host
+            # The Elastic IP's public EC2 hostname (CloudFront origins must be DNS names).
+            DomainName: !Sub
+              - ec2-${Dashed}.${Suffix}
+              - Dashed: !Join ["-", !Split [".", !Ref ElasticIp]]
+                Suffix: !If [IsUsEast1, compute-1.amazonaws.com, !Sub "${AWS::Region}.compute.amazonaws.com"]
+            CustomOriginConfig:
+              HTTPPort: 80
+              OriginProtocolPolicy: http-only
+              OriginReadTimeout: 60
+              OriginKeepaliveTimeout: 5
+            OriginCustomHeaders:
+              - HeaderName: X-Origin-Verify
+                HeaderValue: !Ref OriginVerifySecret
+        DefaultCacheBehavior:
+          TargetOriginId: host
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+          CachedMethods: [GET, HEAD]
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
+          OriginRequestPolicyId: 216adef6-5c7f-47e4-b989-5492eafa07d3 # Managed-AllViewer (keeps the public Host)
+        CacheBehaviors:
+          - PathPattern: /_next/static/*
+            TargetOriginId: host
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD]
+            CachedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized
+          - PathPattern: /*-static/_next/static/*
+            TargetOriginId: host
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD]
+            CachedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized
+        ViewerCertificate:
+          CloudFrontDefaultCertificate: true
+      Tags:
+        - { Key: App, Value: nextshop }
+
+  # ---------------------------------------------------------------- images: keep the last 5 per app
+  StorefrontRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: nextshop/storefront
+      ImageScanningConfiguration: { ScanOnPush: true }
+      EmptyOnDelete: true
+      LifecyclePolicy:
+        LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"Keep the last 5 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}'
+      Tags:
+        - { Key: App, Value: nextshop }
+
+  CheckoutRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: nextshop/checkout
+      ImageScanningConfiguration: { ScanOnPush: true }
+      EmptyOnDelete: true
+      LifecyclePolicy:
+        LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"Keep the last 5 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}'
+      Tags:
+        - { Key: App, Value: nextshop }
+
+  AccountRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: nextshop/account
+      ImageScanningConfiguration: { ScanOnPush: true }
+      EmptyOnDelete: true
+      LifecyclePolicy:
+        LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"Keep the last 5 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}'
+      Tags:
+        - { Key: App, Value: nextshop }
+
+  AdminRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: nextshop/admin
+      ImageScanningConfiguration: { ScanOnPush: true }
+      EmptyOnDelete: true
+      LifecyclePolicy:
+        LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"Keep the last 5 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}'
+      Tags:
+        - { Key: App, Value: nextshop }
+
+  AuthServiceRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: nextshop/auth-service
+      ImageScanningConfiguration: { ScanOnPush: true }
+      EmptyOnDelete: true
+      LifecyclePolicy:
+        LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"Keep the last 5 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}'
+      Tags:
+        - { Key: App, Value: nextshop }
+
+  CatalogServiceRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: nextshop/catalog-service
+      ImageScanningConfiguration: { ScanOnPush: true }
+      EmptyOnDelete: true
+      LifecyclePolicy:
+        LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"Keep the last 5 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}'
+      Tags:
+        - { Key: App, Value: nextshop }
+
+  OrderServiceRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: nextshop/order-service
+      ImageScanningConfiguration: { ScanOnPush: true }
+      EmptyOnDelete: true
+      LifecyclePolicy:
+        LifecyclePolicyText: '{"rules":[{"rulePriority":1,"description":"Keep the last 5 images","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}'
+      Tags:
+        - { Key: App, Value: nextshop }
+
+  # ---------------------------------------------------------------- backups (backups/), host files (deploy/), templates (cfn/)
+  Bucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      VersioningConfiguration:
+        Status: Enabled
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-backups
+            Status: Enabled
+            Prefix: backups/
+            ExpirationInDays: 30
+            NoncurrentVersionExpiration: { NoncurrentDays: 30 }
+          - Id: expire-uploaded-templates
+            Status: Enabled
+            Prefix: cfn/
+            ExpirationInDays: 30
+            NoncurrentVersionExpiration: { NoncurrentDays: 1 }
+          - Id: expire-old-versions
+            Status: Enabled
+            NoncurrentVersionExpiration: { NoncurrentDays: 30 }
+            AbortIncompleteMultipartUpload: { DaysAfterInitiation: 7 }
+      Tags:
+        - { Key: App, Value: nextshop }
+
+  BucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Bucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource:
+              - !GetAtt Bucket.Arn
+              - !Sub ${Bucket.Arn}/*
+            Condition:
+              Bool:
+                aws:SecureTransport: "false"
+
+  # ---------------------------------------------------------------- plain config the host and workflows read
+  # (secrets are SecureStrings made by aws/cloudshell-secrets.sh, never by this template)
+  PublicUrlParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /nextshop/prod/public-url
+      Type: String
+      Value: !Sub https://${Distribution.DomainName}
+      Description: Public origin of the site (PUBLIC_URL)
+
+  OriginVerifyParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /nextshop/prod/origin-verify
+      Type: String
+      Value: !Ref OriginVerifySecret
+      Description: X-Origin-Verify value Caddy expects from CloudFront
+
+  BucketParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /nextshop/prod/bucket
+      Type: String
+      Value: !Ref Bucket
+      Description: Backup and deploy bucket
+
+  InstanceIdParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /nextshop/prod/instance-id
+      Type: String
+      Value: !Ref Instance
+      Description: The NextShop host
+
+  # ---------------------------------------------------------------- Run Command documents
+  DeployDocument:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: nextshop-deploy
+      DocumentType: Command
+      TargetType: /AWS::EC2::Instance
+      UpdateMethod: NewVersion
+      Content:
+        schemaVersion: "2.2"
+        description: Deploy one NextShop app at one image tag (runs /opt/nextshop/bin/deploy.sh on the host).
+        parameters:
+          app:
+            type: String
+            description: App to deploy
+            allowedValues: [storefront, checkout, account, admin, auth-service, catalog-service, order-service]
+            interpolationType: ENV_VAR
+          tag:
+            type: String
+            description: Image tag, sha-<git sha>
+            allowedPattern: ^sha-[0-9a-f]{7,40}$
+            interpolationType: ENV_VAR
+        mainSteps:
+          - action: aws:runShellScript
+            name: deploy
+            precondition:
+              StringEquals: [platformType, Linux]
+            inputs:
+              timeoutSeconds: 900
+              runCommand:
+                # The parameters arrive as environment variables, never spliced into the script.
+                - exec bash /opt/nextshop/bin/deploy.sh "$SSM_app" "$SSM_tag"
+      Tags:
+        - { Key: App, Value: nextshop }
+
+  SyncDocument:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: nextshop-sync
+      DocumentType: Command
+      TargetType: /AWS::EC2::Instance
+      UpdateMethod: NewVersion
+      Content:
+        schemaVersion: "2.2"
+        description: Sync the NextShop host with s3://<bucket>/deploy/ (runs /opt/nextshop/bin/sync.sh). Never changes image tags.
+        mainSteps:
+          - action: aws:runShellScript
+            name: sync
+            precondition:
+              StringEquals: [platformType, Linux]
+            inputs:
+              timeoutSeconds: 900
+              runCommand:
+                - set -eu
+                - !Sub export HOME=/root AWS_REGION=${AWS::Region} AWS_DEFAULT_REGION=${AWS::Region} NEXTSHOP_BUCKET=${Bucket}
+                - install -d -m 0755 /opt/nextshop/bin
+                - !Sub aws s3 sync s3://${Bucket}/deploy/bin/ /opt/nextshop/bin/ --exact-timestamps --only-show-errors
+                - exec bash /opt/nextshop/bin/sync.sh
+      Tags:
+        - { Key: App, Value: nextshop }
+
+  # ---------------------------------------------------------------- email and cost alerts
+  MailFromIdentity:
+    Type: AWS::SES::EmailIdentity
+    Properties:
+      EmailIdentity: !Ref MailFromAddress
+
+  # No fixed BudgetName: notification changes (e.g. a new AlertEmail) replace the budget, and a fixed name would
+  # make that replacement fail.
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref MonthlyBudgetUsd
+          Unit: USD
+        CostTypes:
+          IncludeCredit: false
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - { SubscriptionType: EMAIL, Address: !Ref AlertEmail }
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - { SubscriptionType: EMAIL, Address: !Ref AlertEmail }
+
+  # ---------------------------------------------------------------- GitHub Actions (OIDC; GitHub's immutable "owner@id/repo" subjects)
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateGitHubOidcProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+      Tags:
+        - { Key: App, Value: nextshop }
+
+  # Assumed only by nextshop-infra's reusable deploy-app.yml on main, called from a nextshop-* repo's main branch.
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: nextshop-deploy
+      Description: GitHub Actions - push NextShop images and deploy them with the nextshop-deploy document
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If [CreateGitHubOidcProvider, !Ref GitHubOidcProvider, !Ref ExistingGitHubOidcProviderArn]
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:repository_owner_id: !Ref GitHubOwnerId
+                token.actions.githubusercontent.com:job_workflow_ref: !Sub ${GitHubOwner}/nextshop-infra/.github/workflows/deploy-app.yml@refs/heads/main
+              StringLike:
+                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubOwner}@${GitHubOwnerId}/nextshop-*:ref:refs/heads/main
+      Policies:
+        - PolicyName: nextshop-deploy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: EcrLogin
+                Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: "*"
+              - Sid: EcrPush
+                Effect: Allow
+                Action:
+                  - ecr:BatchCheckLayerAvailability
+                  - ecr:BatchGetImage
+                  - ecr:CompleteLayerUpload
+                  - ecr:GetDownloadUrlForLayer
+                  - ecr:InitiateLayerUpload
+                  - ecr:PutImage
+                  - ecr:UploadLayerPart
+                Resource: !Sub arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/nextshop/*
+              - Sid: DeployDocument
+                Effect: Allow
+                Action: ssm:SendCommand
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/nextshop-deploy
+              - Sid: DeployTarget
+                Effect: Allow
+                Action: ssm:SendCommand
+                Resource: !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*
+                Condition:
+                  StringEquals:
+                    ssm:resourceTag/App: nextshop
+              - Sid: CommandResults
+                Effect: Allow
+                Action: ssm:GetCommandInvocation
+                Resource: "*"
+              - Sid: Lookups
+                Effect: Allow
+                Action: ssm:GetParameter
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/nextshop/prod/instance-id
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/nextshop/prod/public-url
+      Tags:
+        - { Key: App, Value: nextshop }
+
+  # Assumed only from nextshop-infra's main branch (stack-deploy.yml, sync-host.yml).
+  InfraRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: nextshop-infra
+      Description: GitHub Actions - update this stack through the CloudFormation execution role and sync the host
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If [CreateGitHubOidcProvider, !Ref GitHubOidcProvider, !Ref ExistingGitHubOidcProviderArn]
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:repository_owner_id: !Ref GitHubOwnerId
+              StringLike:
+                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubOwner}@${GitHubOwnerId}/nextshop-infra@*:ref:refs/heads/main
+      Policies:
+        - PolicyName: nextshop-infra
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ThisStackOnly
+                Effect: Allow
+                Action: cloudformation:*
+                Resource: !Sub arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${AWS::StackName}/*
+              - Sid: TemplateChecks
+                Effect: Allow
+                Action: [cloudformation:ValidateTemplate, cloudformation:GetTemplateSummary]
+                Resource: "*"
+              - Sid: NeverDeleteTheStack
+                Effect: Deny
+                Action: cloudformation:DeleteStack
+                Resource: "*"
+              - Sid: PassTheExecutionRole
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !GetAtt CfnExecutionRole.Arn
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: cloudformation.amazonaws.com
+              - Sid: SyncDocument
+                Effect: Allow
+                Action: ssm:SendCommand
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/nextshop-sync
+              - Sid: SyncTarget
+                Effect: Allow
+                Action: ssm:SendCommand
+                Resource: !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*
+                Condition:
+                  StringEquals:
+                    ssm:resourceTag/App: nextshop
+              - Sid: CommandResults
+                Effect: Allow
+                Action: ssm:GetCommandInvocation
+                Resource: "*"
+              - Sid: Lookups
+                Effect: Allow
+                Action: ssm:GetParameter
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/nextshop/prod/bucket
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/nextshop/prod/instance-id
+              - Sid: DeployFolderAndTemplates
+                Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource:
+                  - !Sub ${Bucket.Arn}/deploy/*
+                  - !Sub ${Bucket.Arn}/cfn/*
+              - Sid: ListDeployFolderAndTemplates
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt Bucket.Arn
+                Condition:
+                  StringLike:
+                    s3:prefix: [deploy/*, cfn/*]
+      Tags:
+        - { Key: App, Value: nextshop }
+
+  # What CloudFormation itself may do when stack-deploy updates this stack. Only CloudFormation can assume it and
+  # only the infra role (or an admin) can pass it.
+  CfnExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: nextshop-cfn-exec
+      Description: CloudFormation execution role for the nextshop stack
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: cloudformation.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: manage-nextshop
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: Ec2InThisRegion
+                Effect: Allow
+                Action: ec2:*
+                Resource: "*"
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+              - Sid: CloudFront
+                Effect: Allow
+                Action: cloudfront:*
+                Resource: "*"
+              - Sid: Repositories
+                Effect: Allow
+                Action: ecr:*
+                Resource: !Sub arn:${AWS::Partition}:ecr:${AWS::Region}:${AWS::AccountId}:repository/nextshop/*
+              - Sid: BucketSettings # bucket-level actions only; object ARNs (bucket/*) aren't granted
+                Effect: Allow
+                Action: s3:*
+                Resource: !Sub arn:${AWS::Partition}:s3:::${AWS::StackName}-*
+              - Sid: TemplateObjects
+                Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub ${Bucket.Arn}/cfn/*
+              - Sid: ParametersAndDocuments
+                Effect: Allow
+                Action: ssm:*
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/nextshop/*
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/nextshop-*
+              - Sid: SsmMetadata
+                Effect: Allow
+                Action: [ssm:DescribeParameters, ssm:DescribeDocument, ssm:ListDocuments, ssm:ListTagsForResource]
+                Resource: "*"
+              - Sid: MailIdentity
+                Effect: Allow
+                Action: ses:*
+                Resource: !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/*
+              - Sid: Budget # the budget's name is generated, so it can't be scoped by name
+                Effect: Allow
+                Action: budgets:*
+                Resource: !Sub arn:${AWS::Partition}:budgets::${AWS::AccountId}:budget/*
+              - Sid: NextShopIam
+                Effect: Allow
+                Action: iam:*
+                Resource:
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/nextshop-*
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:instance-profile/nextshop-*
+                  - !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+      Tags:
+        - { Key: App, Value: nextshop }
+
+Outputs:
+  PublicUrl:
+    Description: The site (PUBLIC_URL); add it to the Google OAuth client
+    Value: !Sub https://${Distribution.DomainName}
+  CloudFrontDomain:
+    Value: !GetAtt Distribution.DomainName
+  InstanceId:
+    Value: !Ref Instance
+  ElasticIp:
+    Value: !Ref ElasticIp
+  EcrRegistry:
+    Value: !Sub ${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com
+  BucketName:
+    Value: !Ref Bucket
+  DeployRoleArn:
+    Description: DEPLOY_ROLE_ARN in .github/workflows/deploy-app.yml
+    Value: !GetAtt DeployRole.Arn
+  InfraRoleArn:
+    Description: INFRA_ROLE_ARN in stack-deploy.yml and sync-host.yml
+    Value: !GetAtt InfraRole.Arn
+  CfnExecutionRoleArn:
+    Description: CFN_EXEC_ROLE_ARN in stack-deploy.yml
+    Value: !GetAtt CfnExecutionRole.Arn

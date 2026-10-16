@@ -1,0 +1,19 @@
+{
+  "folders": [
+    { "name": "nextshop-infra (root)", "path": "." },
+    { "name": "web-kit", "path": "packages/web-kit" },
+    { "name": "service-kit", "path": "packages/service-kit" },
+    { "name": "storefront", "path": "zones/storefront" },
+    { "name": "checkout", "path": "zones/checkout" },
+    { "name": "account", "path": "zones/account" },
+    { "name": "admin", "path": "zones/admin" },
+    { "name": "auth-service", "path": "services/auth-service" },
+    { "name": "catalog-service", "path": "services/catalog-service" },
+    { "name": "order-service", "path": "services/order-service" }
+  ],
+  "settings": {
+    "git.repositoryScanMaxDepth": 2,
+    "files.eol": "\n",
+    "typescript.tsdk": "node_modules/typescript/lib"
+  }
+}

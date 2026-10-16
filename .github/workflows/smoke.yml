@@ -1,0 +1,52 @@
+# Daily check of the public site through CloudFront. Skipped until PUBLIC_URL is set.
+name: smoke
+
+on:
+  schedule:
+    - cron: "17 2 * * *" # 02:17 UTC daily
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PUBLIC_URL: "" # stack output PublicUrl, e.g. https://dXXXX.cloudfront.net
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Smoke test the public site
+        run: |
+          if [ -z "$PUBLIC_URL" ]; then
+            echo "::notice title=Smoke test skipped::PUBLIC_URL is empty in .github/workflows/smoke.yml"
+            exit 0
+          fi
+          base=${PUBLIC_URL%/}
+          failed=0
+          check() { # check <path> <status> [<redirect path prefix>]
+            local path=$1 want=$2 redirect=${3:-} out code location
+            out=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 --retry 2 --retry-all-errors "$base$path" || echo "000 ")
+            code=${out%% *}
+            location=${out#* }
+            if [ "$code" != "$want" ]; then
+              echo "::error::$path answered $code, expected $want"
+              failed=1
+            elif [ -n "$redirect" ] && [[ "/${location#*://*/}" != "$redirect"* ]]; then
+              echo "::error::$path redirected to '$location', expected a path starting with $redirect"
+              failed=1
+            else
+              echo "ok $path -> $code $location"
+            fi
+          }
+          check / 200
+          check /cart 200
+          check /account 307 /login
+          check /admin/login 200
+          check /api/auth/ok 200
+          exit "$failed"

@@ -1,0 +1,101 @@
+# Uploads deploy/ to s3://<bucket>/deploy/ and runs the nextshop-sync SSM document on the host
+# (deploy/bin/sync.sh: mirror the files, render env files from SSM, ensure the app databases, start Caddy and
+# Postgres). It never changes image tags. Runs on pushes to main that touch deploy/, or by hand.
+name: sync-host
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "deploy/**"
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: sync-host
+  cancel-in-progress: false
+
+# Set once from the stack outputs.
+env:
+  AWS_REGION: "" # e.g. ap-south-1
+  INFRA_ROLE_ARN: "" # output InfraRoleArn
+  BUCKET: "" # output BucketName (empty: read from SSM /nextshop/prod/bucket)
+  INSTANCE_ID: "" # output InstanceId (empty: read from SSM /nextshop/prod/instance-id)
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check configuration
+        id: cfg
+        run: |
+          if [ -z "$AWS_REGION" ] || [ -z "$INFRA_ROLE_ARN" ]; then
+            echo "::notice title=Host sync skipped::Set AWS_REGION and INFRA_ROLE_ARN in .github/workflows/sync-host.yml from the stack outputs."
+            echo "aws=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "aws=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.cfg.outputs.aws == 'true'
+        with:
+          persist-credentials: false
+
+      - name: Configure AWS credentials (OIDC)
+        if: steps.cfg.outputs.aws == 'true'
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ env.INFRA_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: sync-host-${{ github.run_id }}
+
+      - name: Upload deploy/
+        id: upload
+        if: steps.cfg.outputs.aws == 'true'
+        run: |
+          bucket=${BUCKET:-$(aws ssm get-parameter --name /nextshop/prod/bucket --query Parameter.Value --output text)}
+          instance=${INSTANCE_ID:-$(aws ssm get-parameter --name /nextshop/prod/instance-id --query Parameter.Value --output text)}
+          aws s3 sync deploy/ "s3://$bucket/deploy/" --delete --only-show-errors
+          echo "instance=$instance" >> "$GITHUB_OUTPUT"
+
+      - name: Run nextshop-sync on the host
+        if: steps.cfg.outputs.aws == 'true'
+        env:
+          INSTANCE: ${{ steps.upload.outputs.instance }}
+        run: |
+          command_id=$(aws ssm send-command \
+            --document-name nextshop-sync \
+            --instance-ids "$INSTANCE" \
+            --comment "sync-host run $GITHUB_RUN_ID" \
+            --query Command.CommandId --output text)
+          echo "SSM command $command_id on $INSTANCE"
+          status=Pending
+          deadline=$((SECONDS + 900))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            sleep 10
+            status=$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE" \
+              --query Status --output text 2>/dev/null || echo Pending)
+            echo "$(date -u +%T) $status"
+            case "$status" in Success | Failed | TimedOut | Cancelled) break ;; esac
+          done
+          echo "::group::host output"
+          aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE" \
+            --query StandardOutputContent --output text || true
+          echo "::endgroup::"
+          echo "::group::host errors"
+          aws ssm get-command-invocation --command-id "$command_id" --instance-id "$INSTANCE" \
+            --query StandardErrorContent --output text || true
+          echo "::endgroup::"
+          if [ "$status" != Success ]; then
+            echo "::error::nextshop-sync finished with status $status"
+            exit 1
+          fi

@@ -1,0 +1,48 @@
+# Local dev: Postgres plus the Caddy gateway on http://localhost:3000.
+# The apps run on the host (`npm run dev`); the gateway routes to them through host.docker.internal using the
+# same route table as production (docs/contracts.md section 2, checked by scripts/check-routes.mjs).
+#
+#   docker compose -f dev/compose.yml up -d      # npm run gateway:up
+#   docker compose -f dev/compose.yml down       # npm run gateway:down (add -v to wipe the dev database)
+#
+# Caddy runs with `admin off`, so Caddyfile edits need `docker compose -f dev/compose.yml restart gateway`.
+name: nextshop-dev
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: postgres # dev only
+    ports:
+      # Native PostgreSQL services on this PC hold 5432 and 5433.
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Runs once, on the first start of an empty volume: app roles and databases.
+      - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # TCP, not the socket: during initdb the temporary server only listens on the socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      # Loopback only: the dev gateway is for this machine, not the LAN.
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      # Which `next dev` server answers the dev overlay's root-level /__nextjs* requests. Point it at the zone you
+      # are debugging, e.g. DEV_ZONE_UPSTREAM=host.docker.internal:3101 for checkout.
+      DEV_ZONE_UPSTREAM: ${DEV_ZONE_UPSTREAM:-host.docker.internal:3100}
+
+volumes:
+  pgdata:

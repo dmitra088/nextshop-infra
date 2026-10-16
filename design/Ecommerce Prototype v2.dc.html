@@ -1,0 +1,2399 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --card:#ffffff; --canvas:#fafaf9; --panel:#fcfcfb; --wash:#f2f1f0;
+    --stripe:#eeedec; --stripe-alt:#f7f6f5;
+    --ink:#171717; --ink-hover:#333333; --on-ink:#ffffff; --on-ink-dim:#c9c9c6;
+    --muted:#5c5c58; --subtle:#6b6b67; --faint:#a3a39f;
+    --line-1:rgb(23 23 23 / 0.07); --line-2:rgb(23 23 23 / 0.12);
+    --line-3:rgb(23 23 23 / 0.18); --line-4:rgb(23 23 23 / 0.26);
+    --field:#8f8e8a; --scrim:rgb(23 23 23 / 0.4);
+    --accent:oklch(0.52 0.13 255); --accent-strong:oklch(0.42 0.13 255);
+    --accent-dim:oklch(0.55 0.1 255); --accent-soft:oklch(0.955 0.02 255);
+    --deal:oklch(0.5 0.13 55); --deal-soft:oklch(0.955 0.025 55);
+    --success:oklch(0.45 0.12 155);
+  }
+  [data-theme="dark"] {
+    --card:#1a1a19; --canvas:#211f1e; --panel:#1e1e1c; --wash:#302f2c;
+    --stripe:#262523; --stripe-alt:#2e2d2a;
+    --ink:#f2f1ef; --ink-hover:#d6d5d2; --on-ink:#17171a; --on-ink-dim:#5a5a57;
+    --muted:#adaca7; --subtle:#97958f; --faint:#7d7b76;
+    --line-1:rgb(255 255 255 / 0.09); --line-2:rgb(255 255 255 / 0.15);
+    --line-3:rgb(255 255 255 / 0.22); --line-4:rgb(255 255 255 / 0.3);
+    --field:#6e6d69; --scrim:rgb(0 0 0 / 0.6);
+    --accent:oklch(0.74 0.12 255); --accent-strong:oklch(0.84 0.09 255);
+    --accent-dim:oklch(0.62 0.1 255); --accent-soft:oklch(0.3 0.05 255);
+    --deal:oklch(0.85 0.11 55); --deal-soft:oklch(0.31 0.055 55);
+    --success:oklch(0.78 0.14 155);
+  }
+  body { margin:0; background:var(--card); }
+  body:has([data-theme="dark"]) { background:#1a1a19; }
+  a { color:var(--accent); text-underline-offset:3px; }
+  input::placeholder, textarea::placeholder { color: var(--subtle); opacity: 1; }
+  a:hover { color:var(--accent-strong); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @keyframes pop { 40% { transform: scale(1.35); } }
+  @keyframes rise { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+</style>
+</helmet>
+
+<div data-theme="{{ theme }}" style="min-height:100vh;background:var(--card);color:var(--ink);font-family:'Geist',system-ui,sans-serif;display:flex;flex-direction:column">
+
+  <sc-if value="{{ showUtility }}" hint-placeholder-val="{{ true }}">
+    <div style="background:var(--canvas);border-bottom:1px solid var(--line-1);padding:0 {{ pagePad }};height:38px;display:flex;align-items:center;gap:28px;font-size:12.5px;color:var(--muted)">
+      <span>Free 30-day returns on everything</span>
+      <button type="button" onClick="{{ goTrack }}" style="margin-left:auto;background:none;border:0;padding:6px 0;font:inherit;color:var(--muted);cursor:pointer" style-hover="color:var(--ink);text-decoration:underline">Track order</button>
+      <span>Help</span>
+      <span>Sell on NextShop</span>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ showHeader }}" hint-placeholder-val="{{ true }}">
+    <div style="border-bottom:1px solid var(--line-1);padding:12px {{ pagePad }};display:flex;align-items:center;gap:{{ hdrGap }};flex-wrap:{{ hdrWrap }}">
+      <sc-if value="{{ wide }}" hint-placeholder-val="{{ true }}">
+        <button type="button" onClick="{{ openDrawer }}" style="display:flex;align-items:center;gap:10px;background:transparent;border:1px solid var(--line-3);border-radius:5px;padding:10px 14px;font:500 14px 'Geist',sans-serif;color:var(--ink);cursor:pointer;min-height:42px;flex:none" style-hover="border-color:var(--ink)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" style="width:16px;height:16px"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+          <sc-if value="{{ showDeptLabel }}" hint-placeholder-val="{{ true }}"><span>Departments</span></sc-if>
+        </button>
+      </sc-if>
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-basis:{{ logoBasis }};gap:16px">
+        <button type="button" onClick="{{ goHome }}" style="background:none;border:0;padding:0;font:700 19px 'Geist',sans-serif;letter-spacing:-.02em;color:var(--ink);cursor:pointer">NextShop</button>
+        <sc-if value="{{ narrow }}" hint-placeholder-val="{{ false }}">
+          <button type="button" onClick="{{ toggleTheme }}" aria-label="Dark theme" aria-pressed="{{ themePressed }}" title="{{ themeLabel }}" style="width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--line-3);border-radius:6px;color:var(--ink);cursor:pointer" style-hover="border-color:var(--ink)">{{ themeIcon }}</button>
+        </sc-if>
+      </div>
+      <form onSubmit="{{ submitSearch }}" role="search" style="flex:1;min-width:0;display:flex;align-items:center;height:42px;border:1.5px solid var(--ink);border-radius:5px;overflow:hidden;max-width:{{ searchMaxWidth }}">
+        <input type="search" name="q" value="{{ q }}" onChange="{{ setQ }}" aria-label="Search products" placeholder="Search 5,000+ products" style="height:100%;flex:1;min-width:0;border:0;outline:none;padding:0 14px;font:400 14px 'Geist',sans-serif;color:var(--ink);background:transparent">
+        <button type="submit" style="height:100%;padding:0 {{ searchBtnPad }};border:0;background:var(--ink);color:var(--on-ink);font:600 14px 'Geist',sans-serif;cursor:pointer" style-hover="background:var(--ink-hover)">Search</button>
+      </form>
+      <div style="display:flex;align-items:center;gap:{{ hdrGap }};margin-left:auto;flex:none">
+        <sc-if value="{{ wide }}" hint-placeholder-val="{{ true }}">
+          <button type="button" onClick="{{ goAccount }}" style="background:none;border:0;padding:0;font:inherit;color:var(--ink);cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px;min-height:44px;justify-content:center" style-hover="text-decoration:underline">
+            <span style="font-size:11.5px;color:var(--subtle)">{{ acctGreeting }}</span>
+            <span style="font-size:14px;font-weight:600">{{ acctLabel }}</span>
+          </button>
+          <button type="button" onClick="{{ goWishlist }}" style="background:none;border:0;padding:0;font:inherit;color:var(--ink);cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px;min-height:44px;justify-content:center" style-hover="text-decoration:underline">
+            <span style="font-size:11.5px;color:var(--subtle)">Saved</span>
+            <span style="font-size:14px;font-weight:600;white-space:nowrap">Wishlist · {{ wishCount }}</span>
+          </button>
+          <button type="button" onClick="{{ goCart }}" style="display:flex;align-items:center;gap:10px;background:var(--ink);border:0;border-radius:5px;padding:11px 16px;cursor:pointer;min-height:44px">
+            <span style="font:600 14px 'Geist',sans-serif;color:var(--on-ink);white-space:nowrap;animation:{{ cartPulse }}">Cart · {{ cartCount }}</span>
+            <sc-if value="{{ showCartSubtotal }}" hint-placeholder-val="{{ true }}"><span style="font:500 14px 'Geist',sans-serif;color:var(--on-ink-dim)">{{ cartSubtotalText }}</span></sc-if>
+          </button>
+          <button type="button" onClick="{{ toggleTheme }}" aria-label="Dark theme" aria-pressed="{{ themePressed }}" title="{{ themeLabel }}" style="width:42px;height:42px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--line-3);border-radius:5px;color:var(--ink);cursor:pointer" style-hover="border-color:var(--ink)">{{ themeIcon }}</button>
+        </sc-if>
+        <sc-if value="{{ narrow }}" hint-placeholder-val="{{ false }}">
+          <button type="button" onClick="{{ goCart }}" aria-label="Cart" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line-3);border-radius:6px;background:var(--card);color:var(--ink);font:600 12px 'Geist',sans-serif;cursor:pointer;animation:{{ cartPulse }}">{{ cartCount }}</button>
+        </sc-if>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ showDeptRow }}" hint-placeholder-val="{{ true }}">
+    <div style="border-bottom:1px solid var(--line-1);padding:0 {{ pagePad }};height:46px;display:flex;align-items:center;gap:22px;font-size:13.5px">
+      <sc-for list="{{ deptRow }}" as="d" hint-placeholder-count="6">
+        <button type="button" onClick="{{ d.open }}" style="background:none;border:0;padding:0;font:500 13.5px 'Geist',sans-serif;color:var(--ink);cursor:pointer;text-decoration:{{ d.deco }};text-underline-offset:6px" style-hover="text-decoration:underline">{{ d.name }}</button>
+      </sc-for>
+      <button type="button" onClick="{{ goDeals }}" style="margin-left:auto;background:none;border:0;padding:0;font:600 13.5px 'Geist',sans-serif;color:var(--deal);cursor:pointer">Today&apos;s deals</button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ showAuthBar }}" hint-placeholder-val="{{ false }}">
+    <div style="border-bottom:1px solid var(--line-1);padding:16px {{ pagePad }};display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+      <button type="button" onClick="{{ goHome }}" style="background:none;border:0;padding:0;font:700 19px 'Geist',sans-serif;letter-spacing:-.02em;color:var(--ink);cursor:pointer">NextShop</button>
+      <sc-if value="{{ showAuthHeaderLink }}" hint-placeholder-val="{{ false }}">
+        <p style="margin:0 0 0 auto;font-size:13px;color:var(--muted)"><span>New here? </span><button type="button" onClick="{{ goRegister }}" style="background:none;border:0;padding:0;font:600 13px 'Geist',sans-serif;color:var(--accent);cursor:pointer;text-decoration:underline">Create an account</button></p>
+      </sc-if>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ showStepMeter }}" hint-placeholder-val="{{ false }}">
+    <div style="border-bottom:1px solid var(--line-1);padding:16px {{ pagePad }};display:flex;align-items:center;gap:20px;flex-wrap:wrap">
+      <button type="button" onClick="{{ goHome }}" style="background:none;border:0;padding:0;font:700 19px 'Geist',sans-serif;letter-spacing:-.02em;color:var(--ink);cursor:pointer">NextShop</button>
+      <ol style="margin:0 auto;padding:0;list-style:none;display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:13.5px">
+        <sc-for list="{{ steps }}" as="st" hint-placeholder-count="3">
+          <li style="display:flex;align-items:center;gap:14px">
+            <sc-if value="{{ st.connector }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="width:44px;height:1px;background:var(--line-3);display:block"></span></sc-if>
+            <button type="button" onClick="{{ st.open }}" style="display:flex;align-items:center;gap:9px;background:none;border:0;padding:6px 2px;font:inherit;color:{{ st.ink }};font-weight:{{ st.weight }};cursor:{{ st.cursor }}">
+              <span style="width:22px;height:22px;border-radius:11px;background:{{ st.dotBg }};border:1px solid {{ st.dotBorder }};color:{{ st.dotInk }};display:flex;align-items:center;justify-content:center;font:600 11.5px 'Geist',sans-serif;flex:none;box-sizing:border-box">{{ st.mark }}</span>
+              {{ st.name }}
+            </button>
+          </li>
+        </sc-for>
+      </ol>
+      <span style="font-size:12.5px;color:var(--subtle)">Secure checkout</span>
+    </div>
+  </sc-if>
+
+  <div style="flex:1;display:flex;align-items:flex-start;width:100%;max-width:1440px;margin:0 auto;box-sizing:border-box">
+
+    <sc-if value="{{ showRail }}" hint-placeholder-val="{{ true }}">
+      <div style="width:{{ railW }};flex:none;align-self:stretch;border-right:{{ railBorder }};padding:24px 22px;display:flex;flex-direction:column;gap:26px;box-sizing:border-box;background:var(--card);position:{{ railPos }};inset:{{ railInset }};z-index:{{ railZ }};overflow-y:{{ railOverflow }}">
+        <sc-if value="{{ filterSheet }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--line-1)">
+            <span style="font-size:17px;font-weight:600">Categories &amp; filters</span>
+            <button type="button" onClick="{{ closeFilters }}" aria-label="Close filters" style="margin-left:auto;background:none;border:0;padding:0;width:44px;height:44px;font:400 20px 'Geist',sans-serif;color:var(--muted);cursor:pointer">✕</button>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ showCategoryNav }}" hint-placeholder-val="{{ false }}">
+          <nav style="display:flex;flex-direction:column;gap:9px">
+            <p style="margin:0;font:500 10.5px/1 'Geist Mono',monospace;letter-spacing:.12em;color:var(--subtle)">DEPARTMENT</p>
+            <button type="button" onClick="{{ openDrawer }}" style="background:none;border:0;padding:0;font:400 13.5px 'Geist',sans-serif;color:var(--muted);cursor:pointer;text-align:left" style-hover="color:var(--ink);text-decoration:underline">← All departments</button>
+            <button type="button" onClick="{{ railDeptOpen }}" style="background:none;border:0;padding:0;font:600 14px 'Geist',sans-serif;color:var(--ink);cursor:pointer;text-align:left" style-hover="text-decoration:underline">{{ railDeptName }}</button>
+            <ul style="margin:0;padding:0 0 0 12px;list-style:none;border-left:1px solid var(--line-2);display:flex;flex-direction:column;gap:8px">
+              <sc-for list="{{ railCats }}" as="c" hint-placeholder-count="5">
+                <li style="display:flex;flex-direction:column;gap:8px">
+                  <button type="button" onClick="{{ c.open }}" style="background:none;border:0;padding:0;font:{{ c.weight }} 13.5px 'Geist',sans-serif;color:{{ c.ink }};cursor:pointer;text-align:left" style-hover="color:var(--ink);text-decoration:underline">{{ c.name }} <span style="color:var(--subtle);font-weight:400">{{ c.count }}</span></button>
+                  <sc-if value="{{ c.showSubs }}" hint-placeholder-val="{{ false }}">
+                    <ul style="margin:0;padding:0 0 0 12px;list-style:none;border-left:1px solid var(--line-2);display:flex;flex-direction:column;gap:8px">
+                      <sc-for list="{{ c.subs }}" as="sb" hint-placeholder-count="4">
+                        <li><button type="button" onClick="{{ sb.open }}" style="background:none;border:0;padding:0;font:{{ sb.weight }} 13.5px 'Geist',sans-serif;color:{{ sb.ink }};cursor:pointer;text-align:left" style-hover="color:var(--ink);text-decoration:underline">{{ sb.name }} <span style="color:var(--subtle);font-weight:400">{{ sb.count }}</span></button></li>
+                      </sc-for>
+                    </ul>
+                  </sc-if>
+                </li>
+              </sc-for>
+            </ul>
+          </nav>
+        </sc-if>
+
+        <sc-if value="{{ showDeptList }}" hint-placeholder-val="{{ true }}">
+          <nav style="display:flex;flex-direction:column;gap:9px">
+            <p style="margin:0;font:500 10.5px/1 'Geist Mono',monospace;letter-spacing:.12em;color:var(--subtle)">{{ deptListTitle }}</p>
+            <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px">
+              <sc-for list="{{ deptList }}" as="d" hint-placeholder-count="8">
+                <li><button type="button" onClick="{{ d.open }}" style="background:none;border:0;padding:0;font:400 13.5px 'Geist',sans-serif;color:var(--muted);cursor:pointer;text-align:left" style-hover="color:var(--ink);text-decoration:underline">{{ d.name }} <span style="color:var(--subtle)">{{ d.count }}</span></button></li>
+              </sc-for>
+            </ul>
+          </nav>
+        </sc-if>
+
+        <sc-if value="{{ showTypeFacet }}" hint-placeholder-val="{{ false }}">
+          <div style="border-top:1px solid var(--line-1);padding-top:22px">
+            <p style="margin:0 0 11px;font:500 10.5px/1 'Geist Mono',monospace;letter-spacing:.12em;color:var(--subtle)">TYPE</p>
+            <div style="display:flex;flex-direction:column;gap:11px">
+              <sc-for list="{{ typeFacets }}" as="t" hint-placeholder-count="4">
+                <button type="button" onClick="{{ t.toggle }}" style="display:flex;align-items:center;gap:9px;background:none;border:0;padding:4px 0;font:400 13.5px 'Geist',sans-serif;color:{{ t.ink }};cursor:pointer;text-align:left;min-height:32px">
+                  <span style="width:16px;height:16px;border:1.5px solid {{ t.boxBorder }};background:{{ t.boxBg }};border-radius:3px;flex:none;display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--on-ink);box-sizing:border-box">{{ t.mark }}</span>
+                  {{ t.name }} <span style="color:var(--subtle)">{{ t.count }}</span>
+                </button>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+
+        <div style="border-top:1px solid var(--line-1);padding-top:22px">
+          <p style="margin:0 0 11px;font:500 10.5px/1 'Geist Mono',monospace;letter-spacing:.12em;color:var(--subtle)">PRICE</p>
+          <form onSubmit="{{ applyPrice }}" style="display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;gap:8px">
+              <input value="{{ minDraft }}" onChange="{{ setMinDraft }}" placeholder="$ Min" aria-label="Minimum price" style="flex:1;min-width:0;border:1px solid var(--field);border-radius:4px;padding:9px 11px;font:400 13px 'Geist',sans-serif;color:var(--ink);background:var(--card);min-height:38px;box-sizing:border-box">
+              <input value="{{ maxDraft }}" onChange="{{ setMaxDraft }}" placeholder="$ Max" aria-label="Maximum price" style="flex:1;min-width:0;border:1px solid var(--field);border-radius:4px;padding:9px 11px;font:400 13px 'Geist',sans-serif;color:var(--ink);background:var(--card);min-height:38px;box-sizing:border-box">
+            </div>
+            <button type="submit" style="min-height:38px;border:1px solid var(--line-4);border-radius:5px;background:var(--card);color:var(--ink);font:600 13px 'Geist',sans-serif;cursor:pointer">Apply</button>
+          </form>
+        </div>
+
+        <div style="border-top:1px solid var(--line-1);padding-top:22px">
+          <p style="margin:0 0 11px;font:500 10.5px/1 'Geist Mono',monospace;letter-spacing:.12em;color:var(--subtle)">RATING</p>
+          <div style="display:flex;flex-direction:column;gap:11px">
+            <sc-for list="{{ ratingFacets }}" as="r" hint-placeholder-count="3">
+              <button type="button" onClick="{{ r.pick }}" style="display:flex;align-items:center;gap:9px;background:none;border:0;padding:4px 0;font:400 13.5px 'Geist',sans-serif;color:{{ r.ink }};cursor:pointer;text-align:left;min-height:32px">
+                <span style="width:16px;height:16px;border-radius:50%;border:{{ r.dot }};flex:none;box-sizing:border-box"></span>
+                {{ r.name }}
+              </button>
+            </sc-for>
+          </div>
+        </div>
+
+        <sc-if value="{{ filterSheet }}" hint-placeholder-val="{{ false }}">
+          <button type="button" onClick="{{ closeFilters }}" style="min-height:48px;border:0;border-radius:5px;background:var(--ink);color:var(--on-ink);font:600 15px 'Geist',sans-serif;cursor:pointer" style-hover="background:var(--ink-hover)">Show {{ resultCountText }}</button>
+        </sc-if>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ showAcctNav }}" hint-placeholder-val="{{ false }}">
+      <div style="width:248px;flex:none;align-self:stretch;border-right:1px solid var(--line-1);padding:24px 20px;box-sizing:border-box">
+        <nav>
+          <p style="margin:0 0 10px;font:500 10.5px/1 'Geist Mono',monospace;letter-spacing:.12em;color:var(--subtle)">MY ACCOUNT</p>
+          <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px">
+            <sc-for list="{{ acctNav }}" as="a" hint-placeholder-count="6">
+              <li><button type="button" onClick="{{ a.open }}" style="width:100%;background:{{ a.bg }};border:0;border-radius:4px;padding:11px 12px;font:{{ a.weight }} 14px 'Geist',sans-serif;color:{{ a.ink }};cursor:pointer;text-align:left;min-height:44px" style-hover="background:var(--canvas);color:var(--ink)">{{ a.name }}</button></li>
+            </sc-for>
+          </ul>
+          <div style="border-top:1px solid var(--line-1);margin-top:14px;padding-top:8px">
+            <button type="button" onClick="{{ signOut }}" style="width:100%;background:none;border:0;padding:11px 12px;font:400 14px 'Geist',sans-serif;color:var(--muted);cursor:pointer;text-align:left;min-height:44px" style-hover="background:var(--canvas);color:var(--ink)">Sign out</button>
+          </div>
+        </nav>
+      </div>
+    </sc-if>
+
+    <div style="flex:1;min-width:0;padding:24px {{ pagePad }} 40px;padding-bottom:{{ padBottom }};box-sizing:border-box">
+      <sc-if value="{{ showAcctTabs }}" hint-placeholder-val="{{ false }}">
+        <nav style="display:flex;gap:8px;overflow-x:auto;margin:-4px calc({{ pagePad }} * -1) 18px;padding:0 {{ pagePad }} 12px;border-bottom:1px solid var(--line-1)">
+          <sc-for list="{{ acctNav }}" as="a" hint-placeholder-count="6">
+            <button type="button" onClick="{{ a.open }}" style="background:{{ a.chipBg }};border:1px solid {{ a.chipBorder }};border-radius:20px;padding:0 15px;min-height:40px;white-space:nowrap;font:{{ a.weight }} 13px 'Geist',sans-serif;color:{{ a.chipInk }};cursor:pointer;flex:none">{{ a.name }}</button>
+          </sc-for>
+        </nav>
+      </sc-if>
+
+      <sc-if value="{{ showCrumbs }}" hint-placeholder-val="{{ true }}">
+        <nav aria-label="Breadcrumb" style="margin-bottom:18px;font-size:13px">
+          <ol style="margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--subtle)">
+            <sc-for list="{{ crumbs }}" as="cr" hint-placeholder-count="3">
+              <li style="display:flex;gap:8px;align-items:center">
+                <button type="button" onClick="{{ cr.open }}" style="background:none;border:0;padding:2px 0;font:inherit;color:{{ cr.ink }};cursor:{{ cr.cursor }}" style-hover="{{ cr.hover }}">{{ cr.name }}</button>
+                <span aria-hidden="true" style="color:var(--faint)">{{ cr.sep }}</span>
+              </li>
+            </sc-for>
+          </ol>
+        </nav>
+      </sc-if>
+
+
+      <!-- HOME -->
+      <sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex;flex-direction:column;gap:48px">
+          <section aria-labelledby="hero-title" style="background:repeating-linear-gradient(135deg,var(--stripe) 0 7px,var(--stripe-alt) 7px 14px);min-height:{{ heroMinHeight }};display:flex;flex-direction:column;justify-content:flex-end;gap:16px;border-radius:8px;padding:{{ heroPad }};box-sizing:border-box">
+            <p style="margin:0;font:500 10.5px/1 'Geist Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--subtle)">Autumn edit</p>
+            <h1 id="hero-title" style="margin:0;max-width:18ch;font-size:{{ heroSize }};line-height:1.05;font-weight:600;letter-spacing:-.03em;text-wrap:pretty">New season. Free 30-day returns on everything.</h1>
+            <div style="display:flex;flex-wrap:wrap;gap:12px">
+              <button type="button" onClick="{{ goDeals }}" style="min-height:48px;padding:0 24px;border:0;border-radius:5px;background:var(--ink);color:var(--on-ink);font:600 15px 'Geist',sans-serif;cursor:pointer" style-hover="background:var(--ink-hover)">Shop today&apos;s deals</button>
+              <button type="button" onClick="{{ newArrivals }}" style="min-height:48px;padding:0 24px;border:1px solid var(--line-4);border-radius:5px;background:var(--card);color:var(--ink);font:600 15px 'Geist',sans-serif;cursor:pointer" style-hover="border-color:var(--ink)">New arrivals</button>
+            </div>
+          </section>
+
+          <section aria-labelledby="departments-heading">
+            <div style="margin-bottom:16px;display:flex;align-items:baseline;gap:16px">
+              <h2 id="departments-heading" style="margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em">Shop by department</h2>
+            </div>
+      <ul style="margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat({{ tileCols }},minmax(0,1fr));gap:10px">
+        <sc-for list="{{ deptTiles }}" as="d" hint-placeholder-count="12">
+          <li><button type="button" onClick="{{ d.open }}" style="width:100%;border:1px solid var(--line-2);border-radius:7px;padding:12px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:9px" style-hover="border-color:var(--ink)">
+            <span aria-hidden="true" style="height:64px;border-radius:4px;background:repeating-linear-gradient(135deg,var(--stripe) 0 7px,var(--stripe-alt) 7px 14px);display:block"></span>
+            <span style="font-size:13.5px;font-weight:500">{{ d.name }}</span>
+          </button></li>
+        </sc-for>
+      </ul>
+          </section>
+
+          <section aria-labelledby="deals-heading">
+            <div style="margin-bottom:16px;display:flex;align-items:baseline;gap:16px">
+              <h2 id="deals-heading" style="margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em">Today&apos;s deals</h2>
+              <button type="button" onClick="{{ seeAllDeals }}" style="margin-left:auto;background:none;border:0;padding:0;font:400 14px 'Geist',sans-serif;color:var(--accent);cursor:pointer" style-hover="color:var(--accent-strong);text-decoration:underline">See all deals</button>
+            </div>
+          <ul style="margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat({{ gridCols }},minmax(0,1fr));column-gap:{{ gridGapX }};row-gap:{{ gridGapY }}">
+            <sc-for list="{{ homeDeals }}" as="p" hint-placeholder-count="4">
+              <li>
+                <button type="button" onClick="{{ p.open }}" style="width:100%;background:none;border:0;padding:0;cursor:pointer;text-align:left;font:inherit;color:var(--ink);display:flex;flex-direction:column;gap:10px" style-hover="text-decoration:underline">
+                  <span aria-hidden="true" style="aspect-ratio:1;border-radius:5px;background:repeating-linear-gradient(135deg,var(--stripe) 0 7px,var(--stripe-alt) 7px 14px);display:block"></span>
+                  <span style="font-size:13.5px;line-height:1.45">{{ p.name }}</span>
+                  <span style="font-size:12px;color:var(--subtle)"><span aria-hidden="true">{{ p.stars }} </span>{{ p.reviews }}</span>
+                  <span style="display:flex;align-items:baseline;gap:8px"><span style="font-size:15px;font-weight:600">{{ p.priceText }}</span><s style="font-size:12px;color:var(--subtle)">{{ p.wasText }}</s></span>
+                </button>
+              </li>
+            </sc-for>
+          </ul>
+          </section>
+
+          <section aria-labelledby="popular-heading">
+            <div style="margin-bottom:16px;display:flex;align-items:baseline;gap:16px">
+              <h2 id="popular-heading" style="margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em">Popular right now</h2>
+              <button type="button" onClick="{{ seeTopRated }}" style="margin-left:auto;background:none;border:0;padding:0;font:400 14px 'Geist',sans-serif;color:var(--accent);cursor:pointer" style-hover="color:var(--accent-strong);text-decoration:underline">Top rated</button>
+            </div>
+          <ul style="margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat({{ gridCols }},minmax(0,1fr));column-gap:{{ gridGapX }};row-gap:{{ gridGapY }}">
+            <sc-for list="{{ homePopular }}" as="p" hint-placeholder-count="8">
+              <li>
+                <button type="button" onClick="{{ p.open }}" style="width:100%;background:none;border:0;padding:0;cursor:pointer;text-align:left;font:inherit;color:var(--ink);display:flex;flex-direction:column;gap:10px" style-hover="text-decoration:underline">
+                  <span aria-hidden="true" style="aspect-ratio:1;border-radius:5px;background:repeating-linear-gradient(135deg,var(--stripe) 0 7px,var(--stripe-alt) 7px 14px);display:block"></span>
+                  <span style="font-size:13.5px;line-height:1.45">{{ p.name }}</span>
+                  <span style="font-size:12px;color:var(--subtle)"><span aria-hidden="true">{{ p.stars }} </span>{{ p.reviews }}</span>
+                  <span style="display:flex;align-items:baseline;gap:8px"><span style="font-size:15px;font-weight:600">{{ p.priceText }}</span><s style="font-size:12px;color:var(--subtle)">{{ p.wasText }}</s></span>
+                </button>
+              </li>
+            </sc-for>
+          </ul>
+          </section>
+        </div>
+      </sc-if>
+
+      <!-- CATALOG: /products, /category/*, /search?q= -->
+      <sc-if value="{{ isCatalog }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:20px">
+          <div style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap">
+            <h1 style="margin:0;font-size:29px;font-weight:600;letter-spacing:-.02em;text-wrap:pretty">{{ catalogTitle }}</h1>
+            <span style="font-size:14px;color:var(--subtle);padding-bottom:4px">{{ resultCountText }}</span>
+            <span style="flex:1"></span>
+            <sc-if value="{{ narrow }}" hint-placeholder-val="{{ false }}">
+              <button type="button" onClick="{{ openFilters }}" style="min-height:40px;padding:0 15px;border:1px solid var(--line-4);border-radius:5px;background:var(--card);color:var(--ink);font:600 13.5px 'Geist',sans-serif;cursor:pointer">Filters{{ filterCountText }}</button>
+            </sc-if>
+            <label style="display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--muted)">
+              Sort
+              <select value="{{ sort }}" onChange="{{ setSort }}" style="border:1px solid var(--field);border-radius:4px;padding:8px 12px;font:500 13.5px 'Geist',sans-serif;color:var(--ink);background:var(--card);min-height:40px">
+                <sc-for list="{{ sortOptions }}" as="so" hint-placeholder-count="5">
+                  <option value="{{ so.value }}">{{ so.label }}</option>
+                </sc-for>
+              </select>
+            </label>
+          </div>
+
+          <sc-if value="{{ hasChips }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <sc-for list="{{ chips }}" as="ch" hint-placeholder-count="2">
+                <button type="button" onClick="{{ ch.clear }}" style="display:flex;align-items:center;gap:8px;font:400 12.5px 'Geist',sans-serif;background:var(--accent-soft);color:var(--accent-strong);border:0;border-radius:999px;padding:7px 12px;cursor:pointer" style-hover="text-decoration:underline">{{ ch.name }} <span aria-hidden="true" style="color:var(--accent-dim)">✕</span></button>
+              </sc-for>
+              <button type="button" onClick="{{ clearAll }}" style="background:none;border:0;padding:7px 4px;font:400 12.5px 'Geist',sans-serif;color:var(--subtle);cursor:pointer" style-hover="color:var(--ink);text-decoration:underline">Clear all</button>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ resultsEmpty }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex;flex-direction:column;gap:22px">
+              <div style="border:1px solid var(--line-2);border-radius:7px;padding:32px 26px;display:flex;flex-direction:column;gap:10px;align-items:flex-start">
+                <p style="margin:0;font-size:16px;font-weight:600">{{ emptyTitle }}</p>
+                <p style="margin:0;font-size:14px;line-height:1.6;color:var(--muted);max-width:52ch">{{ emptyBody }}</p>
+                <button type="button" onClick="{{ clearAll }}" style="margin-top:6px;min-height:48px;padding:0 24px;border:1px solid var(--line-4);border-radius:5px;background:var(--card);color:var(--ink);font:600 15px 'Geist',sans-serif;cursor:pointer" style-hover="border-color:var(--ink)">Clear all filters</button>
+              </div>
+      <ul style="margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat({{ tileCols }},minmax(0,1fr));gap:10px">
+        <sc-for list="{{ deptTiles }}" as="d" hint-placeholder-count="12">
+          <li><button type="button" onClick="{{ d.open }}" style="width:100%;border:1px solid var(--line-2);border-radius:7px;padding:12px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:9px" style-hover="border-color:var(--ink)">
+            <span aria-hidden="true" style="height:64px;border-radius:4px;background:repeating-linear-gradient(135deg,var(--stripe) 0 7px,var(--stripe-alt) 7px 14px);display:block"></span>
+            <span style="font-size:13.5px;font-weight:500">{{ d.name }}</span>
+          </button></li>
+        </sc-for>
+      </ul>
+            </div>
+          </sc-if>
+
+          <ul style="margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat({{ gridCols }},minmax(0,1fr));column-gap:{{ gridGapX }};row-gap:{{ gridGapY }}">
+            <sc-for list="{{ gridItems }}" as="p" hint-placeholder-count="12">
+              <li>
+                <button type="button" onClick="{{ p.open }}" style="width:100%;background:none;border:0;padding:0;cursor:pointer;text-align:left;font:inherit;color:var(--ink);display:flex;flex-direction:column;gap:10px" style-hover="text-decoration:underline">
+                  <span aria-hidden="true" style="aspect-ratio:1;border-radius:5px;background:repeating-linear-gradient(135deg,var(--stripe) 0 7px,var(--stripe-alt) 7px 14px);display:block"></span>
+                  <span style="font-size:13.5px;line-height:1.45">{{ p.name }}</span>
+                  <span style="font-size:12px;color:var(--subtle)"><span aria-hidden="true">{{ p.stars }} </span>{{ p.reviews }}</span>
+                  <span style="display:flex;align-items:baseline;gap:8px"><span style="font-size:15px;font-weight:600">{{ p.priceText }}</span><s style="font-size:12px;color:var(--subtle)">{{ p.wasText }}</s></span>
+                </button>
+              </li>
+            </sc-for>
+          </ul>
+
+          <sc-if value="{{ showPagination }}" hint-placeholder-val="{{ false }}">
+            <nav aria-label="Pagination" style="margin-top:14px">
+              <ul style="margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;font-size:13.5px">
+                <li><button type="button" onClick="{{ prevPage }}" style="border:1px solid var(--line-3);border-radius:4px;padding:8px 13px;background:var(--card);font:inherit;color:{{ prevInk }};cursor:{{ prevCursor }};min-height:38px" style-hover="border-color:var(--ink)">Prev</button></li>
+                <sc-for list="{{ pages }}" as="pg" hint-placeholder-count="4">
+                  <li><button type="button" onClick="{{ pg.open }}" aria-current="{{ pg.current }}" style="border:{{ pg.border }};border-radius:4px;padding:8px 13px;background:{{ pg.bg }};font:{{ pg.weight }} 13.5px 'Geist',sans-serif;color:{{ pg.ink }};cursor:{{ pg.cursor }};min-height:38px;min-width:40px" style-hover="border-color:var(--ink)">{{ pg.label }}</button></li>
+                </sc-for>
+                <li><button type="button" onClick="{{ nextPage }}" style="border:1px solid var(--line-3);border-radius:4px;padding:8px 13px;background:var(--card);font:inherit;color:{{ nextInk }};cursor:{{ nextCursor }};min-height:38px" style-hover="border-color:var(--ink)">Next</button></li>
+              </ul>
+            </nav>
+          </sc-if>
+        </div>
+      </sc-if>
+
+      <!-- SEARCH LANDING (no query) -->
+      <sc-if value="{{ isSearchLanding }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <h1 style="margin:0;font-size:28px;font-weight:600;letter-spacing:-.02em">Search NextShop</h1>
+          <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:var(--muted);max-width:56ch">Use the search bar to find products by name, brand or category — or start from a department.</p>
+      <ul style="margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat({{ tileCols }},minmax(0,1fr));gap:10px">
+        <sc-for list="{{ deptTiles }}" as="d" hint-placeholder-count="12">
+          <li><button type="button" onClick="{{ d.open }}" style="width:100%;border:1px solid var(--line-2);border-radius:7px;padding:12px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:9px" style-hover="border-color:var(--ink)">
+            <span aria-hidden="true" style="height:64px;border-radius:4px;background:repeating-linear-gradient(135deg,var(--stripe) 0 7px,var(--stripe-alt) 7px 14px);display:block"></span>
+            <span style="font-size:13.5px;font-weight:500">{{ d.name }}</span>
+          </button></li>
+        </sc-for>
+      </ul>
+        </div>
+      </sc-if>
+
+      <!-- PRODUCT DETAIL -->
+      <sc-if value="{{ isPdp }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:38px">
+          <div style="display:grid;grid-template-columns:{{ pdpTracks }};align-items:start;gap:{{ pdpGap }}">
+            <sc-if value="{{ showThumbRail }}" hint-placeholder-val="{{ false }}">
+              <ul aria-hidden="true" style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px">
+                <sc-for list="{{ pdpThumbs }}" as="th" hint-placeholder-count="4">
+                  <li><button type="button" onClick="{{ th.pick }}" aria-label="{{ th.label }}" style="width:100%;aspect-ratio:1;border-radius:4px;border:{{ th.border }};background:repeating-linear-gradient(135deg,var(--stripe) 0 7px,var(--stripe-alt) 7px 14px);cursor:pointer;padding:0;box-sizing:border-box;display:block"></button></li>
+                </sc-for>
+              </ul>
+            </sc-if>
+            <div aria-hidden="true" style="aspect-ratio:1;border-radius:6px;background:repeating-linear-gradient(135deg,var(--stripe) 0 7px,var(--stripe-alt) 7px 14px);min-width:0"></div>
+
+            <div style="display:flex;flex-direction:column;gap:18px;min-width:0">
+              <div>
+                <p style="margin:0 0 6px;font-size:12.5px;color:var(--subtle)">{{ pdpBrand }}</p>
+                <h1 style="margin:0 0 8px;font-size:{{ pdpNameSize }};line-height:1.2;font-weight:600;letter-spacing:-.02em;text-wrap:pretty">{{ pdpName }}</h1>
+                <p style="margin:0;font-size:13px;color:var(--muted)"><span aria-hidden="true">{{ pdpStars }}</span> {{ pdpRating }} · <button type="button" onClick="{{ openReviews }}" style="background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline">{{ pdpReviews }} reviews</button></p>
+              </div>
+              <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding-bottom:18px;border-bottom:1px solid var(--line-2)">
+                <span style="font-size:30px;font-weight:600;letter-spacing:-.02em">{{ pdpPriceText }}</span>
+                <span style="font-size:14px;color:var(--subtle);text-decoration:line-through">{{ pdpWasText }}</span>
+                <span style="font-size:12px;font-weight:600;color:var(--deal);background:var(--deal-soft);border-radius:3px;padding:5px 8px">{{ pdpSaveText }}</span>
+              </div>
+              <sc-if value="{{ pdpHasColours }}" hint-placeholder-val="{{ true }}">
+                <div style="display:flex;flex-direction:column;gap:9px">
+                  <p style="margin:0;font:500 10.5px/1 'Geist Mono',monospace;letter-spacing:.12em;color:var(--subtle)">COLOUR — {{ pdpColourName }}</p>
+                  <div style="display:flex;gap:9px;flex-wrap:wrap">
+                    <sc-for list="{{ pdpColours }}" as="c" hint-placeholder-count="3">
+                      <button type="button" onClick="{{ c.pick }}" aria-label="{{ c.name }}" style="width:34px;height:34px;border-radius:5px;background:{{ c.hex }};border:1px solid var(--line-4);outline:{{ c.ring }};outline-offset:2px;cursor:pointer;padding:0"></button>
+                    </sc-for>
+                  </div>
+                </div>
+              </sc-if>
+              <div style="display:flex;gap:10px;flex-wrap:wrap">
+                <div role="group" aria-label="Quantity" style="display:flex;align-items:center;border:1px solid var(--line-3);border-radius:5px;height:48px">
+                  <button type="button" onClick="{{ decQty }}" aria-label="Decrease quantity" style="background:none;border:0;padding:0 15px;height:100%;font:400 17px 'Geist',sans-serif;color:{{ decInk }};cursor:pointer">−</button>
+                  <span aria-live="polite" style="padding:0 4px;font:600 14px 'Geist',sans-serif;min-width:20px;text-align:center">{{ qty }}</span>
+                  <button type="button" onClick="{{ incQty }}" aria-label="Increase quantity" style="background:none;border:0;padding:0 15px;height:100%;font:400 17px 'Geist',sans-serif;color:{{ incInk }};cursor:pointer">+</button>
+                </div>
+                <button type="button" onClick="{{ addPdp }}" style="flex:1;min-width:170px;height:48px;border:0;border-radius:5px;background:var(--ink);color:var(--on-ink);font:600 15px 'Geist',sans-serif;cursor:pointer" style-hover="background:var(--ink-hover)">Add to cart</button>
+              </div>
+              <sc-if value="{{ wide }}" hint-placeholder-val="{{ true }}">
+                <button type="button" onClick="{{ toggleWish }}" style="display:flex;align-items:center;justify-content:center;gap:10px;height:48px;border:1px solid var(--line-4);border-radius:5px;background:var(--card);color:var(--ink);font:600 15px 'Geist',sans-serif;cursor:pointer" style-hover="border-color:var(--ink)">
+                  <svg viewBox="0 0 24 24" fill="{{ heartFill }}" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" style="width:19px;height:19px"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"></path></svg>
+                  {{ wishBtnLabel }}
+                </button>
+              </sc-if>
+              <div style="border:1px solid var(--line-2);border-radius:5px;padding:16px;display:flex;flex-direction:column;gap:9px;font-size:13px;line-height:1.5;color:var(--muted)">
+                <p style="margin:0"><strong style="color:var(--ink);font-weight:600">Free delivery</strong> {{ pdpEta }}</p>
+                <p style="margin:0"><strong style="color:var(--ink);font-weight:600">Free returns</strong> within 30 days</p>
+                <p style="margin:0"><strong style="color:var(--ink);font-weight:600">Sold by</strong> {{ pdpBrand }} · 98% positive</p>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div role="tablist" aria-label="Product information" style="display:flex;gap:32px;overflow-x:auto;border-bottom:1px solid var(--line-2);font-size:14px">
+              <sc-for list="{{ pdpTabs }}" as="t" hint-placeholder-count="4">
+                <button type="button" role="tab" aria-selected="{{ t.selected }}" onClick="{{ t.pick }}" style="background:none;border:0;border-bottom:2px solid {{ t.mark }};padding:0 0 12px;white-space:nowrap;font:{{ t.weight }} 14px 'Geist',sans-serif;color:{{ t.ink }};cursor:pointer;flex:none" style-hover="color:var(--ink)">{{ t.name }}</button>
+              </sc-for>
+            </div>
+            <div role="tabpanel" style="padding-top:20px">
+              <sc-if value="{{ pdpProseOpen }}" hint-placeholder-val="{{ true }}">
+                <p style="margin:0;font-size:14.5px;line-height:1.7;color:var(--muted);max-width:78ch">{{ pdpTabBody }}</p>
+              </sc-if>
+              <sc-if value="{{ pdpSpecsOpen }}" hint-placeholder-val="{{ false }}">
+                <dl style="margin:0;display:grid;grid-template-columns:160px minmax(0,1fr);gap:12px 24px;max-width:576px;font-size:14px">
+                  <sc-for list="{{ pdpSpecs }}" as="sp" hint-placeholder-count="4">
+                    <dt style="color:var(--subtle)">{{ sp.k }}</dt>
+                    <dd style="margin:0;color:var(--ink);font-family:{{ sp.font }}">{{ sp.v }}</dd>
+                  </sc-for>
+                </dl>
+              </sc-if>
+              <sc-if value="{{ pdpReviewsOpen }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;align-items:center;gap:20px">
+                  <span style="font-size:40px;font-weight:600;letter-spacing:-.02em">{{ pdpRatingBig }}</span>
+                  <div style="font-size:14px;color:var(--muted)">
+                    <p aria-hidden="true" style="margin:0;font-size:16px;color:var(--ink)">{{ pdpStars }}</p>
+                    <p style="margin:0">{{ pdpReviewsLine }}</p>
+                  </div>
+                </div>
+              </sc-if>
+            </div>
+          </div>
+
+        </div>
+      </sc-if>
+
+      <!-- CART -->
+      <sc-if value="{{ isCart }}" hint-placeholder-val="{{ false }}">
+        <div>
+          <h1 style="margin:0 0 24px;font-size:28px;font-weight:600;letter-spacing:-.02em">Cart</h1>
+          <sc-if value="{{ cartEmpty }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex;flex-direction:column;gap:32px">
+              <div>
+                <p style="margin:0;font-weight:600">Your cart is empty.</p>
+                <p style="margin:4px 0 0;font-size:14px;line-height:1.6;color:var(--muted)">Pick up where you left off in your <button type="button" onClick="{{ goWishlist }}" style="background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline">wishlist</button>, or start from a department.</p>
+              </div>
+          <ul style="margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat({{ tileCols }},minmax(0,1fr));gap:10px">
+            <sc-for list="{{ deptTiles }}" as="d" hint-placeholder-count="12">
+              <li><button type="button" onClick="{{ d.open }}" style="width:100%;border:1px solid var(--line-2);border-radius:7px;padding:12px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:9px" style-hover="border-color:var(--ink)">
+                <span aria-hidden="true" style="height:64px;border-radius:4px;background:repeating-linear-gradient(135deg,var(--stripe) 0 7px,var(--stripe-alt) 7px 14px);display:block"></span>
+                <span style="font-size:13.5px;font-weight:500">{{ d.name }}</span>
+              </button></li>
+            </sc-for>
+          </ul>
+            </div>
+          </sc-if>
+          <sc-if value="{{ cartFilled }}" hint-placeholder-val="{{ true }}">
+            <div style="display:grid;grid-template-columns:{{ cartTracks }};align-items:start;gap:40px">
+              <ul style="margin:0;padding:0;list-style:none;border-top:1px solid var(--line-1);min-width:0">
+                <sc-for list="{{ cartLines }}" as="l" hint-placeholder-count="2">
+                  <li style="display:flex;gap:16px;padding:20px 0;border-bottom:1px solid var(--line-1)">
+                    <span aria-hidden="true" style="width:{{ cartThumb }};height:{{ cartThumb }};flex:none;border-radius:5px;background:repeating-linear-gradient(135deg,var(--stripe) 0 7px,var(--stripe-alt) 7px 14px);display:block"></span>
+                    <div style="display:flex;min-width:0;flex:1;flex-direction:column;gap:4px">
+                      <button type="button" onClick="{{ l.open }}" style="background:none;border:0;padding:0;font:500 15px 'Geist',sans-serif;color:var(--ink);cursor:pointer;text-align:left" style-hover="text-decoration:underline">{{ l.name }}</button>
+                      <p style="margin:0;font-size:13px;color:var(--muted)">{{ l.meta }}</p>
+                      <div style="margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px">
+                        <div role="group" aria-label="Quantity" style="display:flex;height:40px;align-items:center;border:1px solid var(--line-3);border-radius:4px">
+                          <button type="button" onClick="{{ l.dec }}" aria-label="Decrease quantity" style="height:100%;padding:0 12px;background:none;border:0;font:400 16px 'Geist',sans-serif;color:var(--muted);cursor:pointer" style-hover="color:var(--ink)">−</button>
+                          <span style="min-width:24px;text-align:center;font:600 14px 'Geist',sans-serif">{{ l.qty }}</span>
+                          <button type="button" onClick="{{ l.inc }}" aria-label="Increase quantity" style="height:100%;padding:0 12px;background:none;border:0;font:400 16px 'Geist',sans-serif;color:{{ l.incInk }};cursor:pointer" style-hover="color:var(--ink)">+</button>
+                        </div>
+                        <button type="button" onClick="{{ l.save }}" style="background:none;border:0;padding:0;font:400 13px 'Geist',sans-serif;color:var(--muted);cursor:pointer;text-decoration:underline" style-hover="color:var(--ink)">Save for later</button>
+                        <button type="button" onClick="{{ l.remove }}" style="background:none;border:0;padding:0;font:400 13px 'Geist',sans-serif;color:var(--muted);cursor:pointer;text-decoration:underline" style-hover="color:var(--ink)">Remove</button>
+                      </div>
+                    </div>
+                    <p style="margin:0;font-size:15px;font-weight:600">{{ l.lineTotalText }}</p>
+                  </li>
+                </sc-for>
+              </ul>
+              <aside aria-labelledby="cart-summary-title" style="border:1px solid var(--line-2);border-radius:6px;background:var(--panel);padding:22px;display:flex;flex-direction:column;gap:16px;min-width:0">
+                <h2 id="cart-summary-title" style="margin:0;font-size:16px;font-weight:600">Summary · {{ cartCountLabel }}</h2>
+                <dl style="margin:0;border-top:1px solid var(--line-2);padding-top:14px;display:flex;flex-direction:column;gap:8px;font-size:13.5px;color:var(--muted)">
+                  <div style="display:flex"><dt>Subtotal</dt><dd style="margin:0 0 0 auto;color:var(--ink)">{{ subtotalText }}</dd></div>
+                  <div style="display:flex"><dt>Delivery</dt><dd style="margin:0 0 0 auto;color:var(--ink)">Free</dd></div>
+                  <div style="display:flex"><dt>Tax</dt><dd style="margin:0 0 0 auto;color:var(--ink)">{{ taxText }}</dd></div>
+                </dl>
+                <p style="margin:0;border-top:1px solid var(--line-3);padding-top:14px;display:flex;align-items:baseline">
+                  <span style="font-size:15px;font-weight:600">Total</span>
+                  <span style="margin-left:auto;font-size:22px;font-weight:600;letter-spacing:-.02em">{{ totalText }}</span>
+                </p>
+                <button type="button" onClick="{{ goCheckout }}" style="min-height:48px;width:100%;border:0;border-radius:5px;background:var(--ink);color:var(--on-ink);font:600 15px 'Geist',sans-serif;cursor:pointer" style-hover="background:var(--ink-hover)">Checkout</button>
+                <sc-if value="{{ showGateNote }}" hint-placeholder-val="{{ true }}">
+                  <p style="margin:0;text-align:center;font-size:12.5px;color:var(--subtle)">You&apos;ll sign in or create an account before paying.</p>
+                </sc-if>
+              </aside>
+            </div>
+          </sc-if>
+        </div>
+      </sc-if>
+
+      <!-- SIGN IN -->
+      <sc-if value="{{ isLogin }}" hint-placeholder-val="{{ false }}">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:48px;max-width:1000px;margin:12px auto;align-items:start">
+          <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
+            <h1 style="margin:0;font-size:33px;line-height:1.15;font-weight:600;letter-spacing:-.025em;text-wrap:pretty">{{ loginHeadline }}</h1>
+            <p style="margin:0;font-size:15px;line-height:1.65;color:var(--muted);max-width:42ch;text-wrap:pretty">{{ loginBlurb }}</p>
+            <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px">
+              <li style="display:flex;gap:12px;font-size:13.5px;line-height:1.55;color:var(--muted)"><span aria-hidden="true" style="color:var(--ink);font-weight:600">✓</span>Order history and reorder in one click</li>
+              <li style="display:flex;gap:12px;font-size:13.5px;line-height:1.55;color:var(--muted)"><span aria-hidden="true" style="color:var(--ink);font-weight:600">✓</span>Saved addresses and payment methods</li>
+              <li style="display:flex;gap:12px;font-size:13.5px;line-height:1.55;color:var(--muted)"><span aria-hidden="true" style="color:var(--ink);font-weight:600">✓</span>Self-serve returns without contacting support</li>
+            </ul>
+            <div style="border:1px solid var(--line-2);border-radius:5px;padding:16px 18px;font-size:13px;line-height:1.6;color:var(--muted);max-width:44ch">
+              <strong style="color:var(--ink);font-weight:600">Just tracking a parcel?</strong> No account needed — <button type="button" onClick="{{ goTrack }}" style="background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline">track your order</button> with the order number and email.
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:15px;border:1px solid var(--line-2);border-radius:8px;padding:28px;min-width:0">
+            <div style="display:flex;flex-direction:column;gap:5px">
+              <p style="margin:0;font-size:19px;font-weight:600;letter-spacing:-.01em">Sign in</p>
+              <p style="margin:0;font-size:13px;color:var(--muted)">{{ loginContext }}</p>
+            </div>
+            <button type="button" onClick="{{ googleSignIn }}" style="display:flex;align-items:center;justify-content:center;gap:12px;min-height:48px;border:1.5px solid var(--line-4);border-radius:6px;background:var(--card);color:var(--ink);font:600 15px 'Geist',sans-serif;cursor:pointer"><svg viewBox="0 0 48 48" aria-hidden="true" style="width:19px;height:19px;flex:none"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"></path><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"></path><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"></path><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"></path></svg>Continue with Google</button>
+            <div style="display:flex;align-items:center;gap:14px;margin:3px 0">
+              <span style="flex:1;height:1px;background:var(--line-2)"></span>
+              <span style="font:500 10.5px/1 'Geist Mono',monospace;letter-spacing:.12em;color:var(--subtle)">OR USE EMAIL</span>
+              <span style="flex:1;height:1px;background:var(--line-2)"></span>
+            </div>
+            <form onSubmit="{{ emailSignIn }}" style="display:flex;flex-direction:column;gap:15px">
+              <label style="display:flex;flex-direction:column;gap:6px">
+                <span style="font-size:12.5px;color:var(--muted)">Email</span>
+                <input value="{{ email }}" onChange="{{ setEmail }}" placeholder="you@example.com" style="border:1px solid var(--field);border-radius:4px;padding:11px 13px;font:400 14px 'Geist',sans-serif;color:var(--ink);background:var(--card);min-height:44px;box-sizing:border-box">
+              </label>
+              <label style="display:flex;flex-direction:column;gap:6px">
+                <span style="display:flex;align-items:baseline;gap:10px">
+                  <span style="font-size:12.5px;color:var(--muted)">Password</span>
+                  <button type="button" onClick="{{ goForgot }}" style="margin-left:auto;background:none;border:0;padding:0;font:400 12.5px 'Geist',sans-serif;color:var(--accent);cursor:pointer;text-decoration:underline">Forgot?</button>
+                </span>
+                <input type="password" value="{{ pw }}" onChange="{{ setPw }}" placeholder="••••••••" style="border:1px solid var(--field);border-radius:4px;padding:11px 13px;font:400 14px 'Geist',sans-serif;color:var(--ink);background:var(--card);min-height:44px;box-sizing:border-box">
+              </label>
+              <sc-if value="{{ authError }}" hint-placeholder-val="{{ false }}">
+                <p role="status" style="margin:0;font-size:12.5px;line-height:1.5;color:var(--deal);background:var(--deal-soft);border-radius:4px;padding:11px 13px">{{ authErrorText }}</p>
+              </sc-if>
+              <button type="submit" style="min-height:48px;border:0;border-radius:5px;background:var(--ink);color:var(--on-ink);font:600 15px 'Geist',sans-serif;cursor:pointer" style-hover="background:var(--ink-hover)">Sign in</button>
+            </form>
+            <p style="margin:0;font-size:13px;color:var(--muted)">New to NextShop? <button type="button" onClick="{{ goRegister }}" style="background:none;border:0;padding:0;font:600 13px 'Geist',sans-serif;color:var(--accent);cursor:pointer;text-decoration:underline">Create an account</button></p>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- REGISTER -->
+      <sc-if value="{{ isRegister }}" hint-placeholder-val="{{ false }}">
+        <div style="margin:0 auto;width:100%;max-width:384px;padding:24px 0 48px">
+          <h1 style="margin:0;font-size:26px;font-weight:600;letter-spacing:-.02em">Create an account</h1>
+          <p style="margin:6px 0 0;font-size:14px;line-height:1.65;color:var(--muted)">Track orders, start returns and keep a wishlist across devices.</p>
+          <form onSubmit="{{ doRegister }}" style="margin-top:24px;display:flex;flex-direction:column;gap:16px">
+            <div>
+              <label style="display:block;margin-bottom:6px;font-size:12.5px;color:var(--muted)">Full name</label>
+              <input value="{{ regName }}" onChange="{{ setRegName }}" autocomplete="name" style="border:1px solid var(--field);border-radius:4px;padding:11px 13px;font:400 14px 'Geist',sans-serif;color:var(--ink);background:var(--card);min-height:44px;box-sizing:border-box;width:100%">
+            </div>
+            <div>
+              <label style="display:block;margin-bottom:6px;font-size:12.5px;color:var(--muted)">Email</label>
+              <input value="{{ email }}" onChange="{{ setEmail }}" type="email" autocomplete="email" style="border:1px solid var(--field);border-radius:4px;padding:11px 13px;font:400 14px 'Geist',sans-serif;color:var(--ink);background:var(--card);min-height:44px;box-sizing:border-box;width:100%">
+            </div>
+            <div>
+              <label style="display:block;margin-bottom:6px;font-size:12.5px;color:var(--muted)">Password</label>
+              <input value="{{ pw }}" onChange="{{ setPw }}" type="password" autocomplete="new-password" aria-describedby="register-password-hint" style="border:1px solid var(--field);border-radius:4px;padding:11px 13px;font:400 14px 'Geist',sans-serif;color:var(--ink);background:var(--card);min-height:44px;box-sizing:border-box;width:100%">
+              <p id="register-password-hint" style="margin:6px 0 0;font-size:12px;color:var(--subtle)">At least 8 characters.</p>
+            </div>
+            <sc-if value="{{ authError }}" hint-placeholder-val="{{ false }}">
+              <p role="alert" style="margin:0;font-size:14px;line-height:1.5;color:var(--deal);background:var(--deal-soft);border-radius:6px;padding:12px">{{ authErrorText }}</p>
+            </sc-if>
+            <button type="submit" style="width:100%;min-height:48px;padding:0 24px;border:0;border-radius:5px;background:var(--ink);color:var(--on-ink);font:600 15px 'Geist',sans-serif;cursor:pointer" style-hover="background:var(--ink-hover)">Create account</button>
+          </form>
+          <p style="margin:24px 0 0;font-size:14px;color:var(--muted)">Already have an account? <button type="button" onClick="{{ goLogin }}" style="background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline">Sign in</button></p>
+        </div>
+      </sc-if>
+
+      <!-- FORGOT PASSWORD -->
+      <sc-if value="{{ isForgot }}" hint-placeholder-val="{{ false }}">
+        <div style="max-width:400px;margin:12px auto;display:flex;flex-direction:column;gap:16px">
+          <h1 style="margin:0;font-size:26px;font-weight:600;letter-spacing:-.02em">Reset your password</h1>
+          <sc-if value="{{ resetSent }}" hint-placeholder-val="{{ false }}">
+            <p role="status" style="margin:0;font-size:13.5px;line-height:1.65;color:var(--accent-strong);background:var(--accent-soft);border-radius:6px;padding:16px">If there&apos;s an account for that email, a reset link is on its way. It expires in one hour.</p>
+          </sc-if>
+          <sc-if value="{{ resetPending }}" hint-placeholder-val="{{ true }}">
+            <div style="display:flex;flex-direction:column;gap:16px">
+              <p style="margin:0;font-size:13.5px;line-height:1.65;color:var(--muted)">Enter the email you signed up with and we&apos;ll send you a link to choose a new password.</p>
+              <form onSubmit="{{ sendReset }}" style="display:flex;flex-direction:column;gap:15px">
+                <label style="display:flex;flex-direction:column;gap:6px">
+                  <span style="font-size:12.5px;color:var(--muted)">Email</span>
+                  <input value="{{ email }}" onChange="{{ setEmail }}" placeholder="you@example.com" style="border:1px solid var(--field);border-radius:4px;padding:11px 13px;font:400 14px 'Geist',sans-serif;color:var(--ink);background:var(--card);min-height:44px;box-sizing:border-box">
+                </label>
+                <button type="submit" style="min-height:48px;border:0;border-radius:5px;background:var(--ink);color:var(--on-ink);font:600 15px 'Geist',sans-serif;cursor:pointer" style-hover="background:var(--ink-hover)">Send reset link</button>
+              </form>
+            </div>
+          </sc-if>
+          <p style="margin:0;font-size:13.5px"><button type="button" onClick="{{ goLogin }}" style="background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline">Back to sign in</button></p>
+        </div>
+      </sc-if>
+
+      <!-- CHECKOUT: SHIPPING -->
+      <sc-if value="{{ isShipping }}" hint-placeholder-val="{{ false }}">
+        <div style="display:grid;grid-template-columns:{{ checkoutTracks }};align-items:start;gap:40px;max-width:1200px;margin:0 auto">
+          <form onSubmit="{{ submitShipping }}" style="display:flex;flex-direction:column;gap:22px;min-width:0">
+            <h1 style="margin:0;font-size:24px;font-weight:600;letter-spacing:-.02em">Shipping</h1>
+            <div style="display:grid;grid-template-columns:{{ fieldTracks }};gap:16px">
+              <sc-for list="{{ shipFields }}" as="fd" hint-placeholder-count="5">
+                <div style="grid-column:{{ fd.span }};min-width:0">
+                  <label style="display:block;margin-bottom:6px;font-size:12.5px;color:var(--muted)">{{ fd.label }}</label>
+                  <input value="{{ fd.value }}" onChange="{{ fd.set }}" style="border:1px solid var(--field);border-radius:4px;padding:11px 13px;font:400 14px 'Geist',sans-serif;color:var(--ink);background:var(--card);min-height:44px;box-sizing:border-box;width:100%">
+                </div>
+              </sc-for>
+            </div>
+            <p style="margin:0;font-size:13px;color:var(--muted)"><strong style="color:var(--ink);font-weight:600">Free delivery</strong> on every order, usually within 5 days.</p>
+            <sc-if value="{{ shipError }}" hint-placeholder-val="{{ false }}">
+              <p role="alert" style="margin:0;font-size:14px;line-height:1.5;color:var(--deal);background:var(--deal-soft);border-radius:6px;padding:12px">{{ shipErrorText }}</p>
+            </sc-if>
+            <div style="margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:20px">
+              <button type="button" onClick="{{ goCart }}" style="background:none;border:0;padding:0;font:400 13.5px 'Geist',sans-serif;color:var(--muted);cursor:pointer" style-hover="color:var(--ink)">← Back to cart</button>
+              <button type="submit" style="margin-left:auto;min-height:50px;padding:0 32px;border:0;border-radius:5px;background:var(--ink);color:var(--on-ink);font:600 15px 'Geist',sans-serif;cursor:pointer" style-hover="background:var(--ink-hover)">Continue to payment</button>
+            </div>
+          </form>
+          <aside aria-labelledby="order-summary-title" style="border:1px solid var(--line-2);border-radius:6px;background:var(--panel);padding:22px;display:flex;flex-direction:column;gap:16px;align-self:start;min-width:0">
+            <h2 id="order-summary-title" style="margin:0;font-size:16px;font-weight:600">Order summary</h2>
+            <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px">
+              <sc-for list="{{ cartLines }}" as="l" hint-placeholder-count="2">
+                <li style="display:flex;align-items:center;gap:12px">
+                  <span aria-hidden="true" style="width:52px;height:52px;flex:none;border-radius:4px;background:repeating-linear-gradient(135deg,var(--stripe) 0 7px,var(--stripe-alt) 7px 14px);display:block"></span>
+                  <p style="margin:0;font-size:13px;line-height:1.45;color:var(--muted);min-width:0"><strong style="color:var(--ink);font-weight:600">{{ l.shortName }}</strong><br>{{ l.summaryMeta }}</p>
+                  <span style="margin-left:auto;font-size:13.5px;font-weight:600">{{ l.lineTotalText }}</span>
+                </li>
+              </sc-for>
+            </ul>
+            <dl style="margin:0;border-top:1px solid var(--line-2);padding-top:14px;display:flex;flex-direction:column;gap:8px;font-size:13.5px;color:var(--muted)">
+              <div style="display:flex"><dt>Subtotal</dt><dd style="margin:0 0 0 auto;color:var(--ink)">{{ subtotalText }}</dd></div>
+              <div style="display:flex"><dt>Delivery</dt><dd style="margin:0 0 0 auto;color:var(--ink)">Free</dd></div>
+              <div style="display:flex"><dt>Tax</dt><dd style="margin:0 0 0 auto;color:var(--ink)">{{ taxText }}</dd></div>
+            </dl>
+            <p style="margin:0;border-top:1px solid var(--line-3);padding-top:14px;display:flex;align-items:baseline">
+              <span style="font-size:15px;font-weight:600">Total</span>
+              <span style="margin-left:auto;font-size:22px;font-weight:600;letter-spacing:-.02em">{{ grandTotalText }}</span>
+            </p>
+          </aside>
+        </div>
+      </sc-if>
+
+      <!-- CHECKOUT: PAYMENT -->
+      <sc-if value="{{ isPayment }}" hint-placeholder-val="{{ false }}">
+        <div style="display:grid;grid-template-columns:{{ checkoutTracks }};align-items:start;gap:40px;max-width:1200px;margin:0 auto">
+          <form onSubmit="{{ submitPayment }}" style="display:flex;flex-direction:column;gap:22px;min-width:0">
+            <h1 style="margin:0;font-size:24px;font-weight:600;letter-spacing:-.02em">Payment</h1>
+            <fieldset style="border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:10px">
+              <legend style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Payment method</legend>
+              <sc-for list="{{ payOptions }}" as="o" hint-placeholder-count="3">
+                <div>
+                  <button type="button" onClick="{{ o.pick }}" style="width:100%;display:flex;align-items:center;gap:12px;border:{{ o.border }};border-radius:5px;padding:16px 18px;background:var(--card);color:{{ o.ink }};font:{{ o.weight }} 14px 'Geist',sans-serif;cursor:pointer;text-align:left;min-height:56px" style-hover="border-color:var(--ink)">
+                    <span aria-hidden="true" style="width:17px;height:17px;border-radius:50%;border:{{ o.dot }};flex:none;box-sizing:border-box"></span>
+                    {{ o.name }}
+                    <span style="margin-left:auto;font:400 12px 'Geist',sans-serif;color:var(--subtle)">{{ o.note }}</span>
+                  </button>
+                  <sc-if value="{{ o.showCardFields }}" hint-placeholder-val="{{ false }}">
+                    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px 0 8px 30px">
+                      <div style="grid-column:1/-1">
+                        <label style="display:block;margin-bottom:6px;font-size:12.5px;color:var(--muted)">Card number</label>
+                        <input value="{{ cardNo }}" onChange="{{ setCardNo }}" placeholder="1234 5678 9012 3456" inputmode="numeric" style="border:1px solid var(--field);border-radius:4px;padding:11px 13px;font:400 14px 'Geist',sans-serif;color:var(--ink);background:var(--card);min-height:44px;box-sizing:border-box;width:100%;font-family:'Geist Mono',monospace">
+                      </div>
+                      <div>
+                        <label style="display:block;margin-bottom:6px;font-size:12.5px;color:var(--muted)">Expiry</label>
+                        <input value="{{ cardExp }}" onChange="{{ setCardExp }}" placeholder="MM / YY" style="border:1px solid var(--field);border-radius:4px;padding:11px 13px;font:400 14px 'Geist',sans-serif;color:var(--ink);background:var(--card);min-height:44px;box-sizing:border-box;width:100%;font-family:'Geist Mono',monospace">
+                      </div>
+                      <div>
+                        <label style="display:block;margin-bottom:6px;font-size:12.5px;color:var(--muted)">CVC</label>
+                        <input value="{{ cardCvc }}" onChange="{{ setCardCvc }}" placeholder="•••" inputmode="numeric" style="border:1px solid var(--field);border-radius:4px;padding:11px 13px;font:400 14px 'Geist',sans-serif;color:var(--ink);background:var(--card);min-height:44px;box-sizing:border-box;width:100%;font-family:'Geist Mono',monospace">
+                      </div>
+                    </div>
+                  </sc-if>
+                </div>
+              </sc-for>
+            </fieldset>
+            <sc-if value="{{ payError }}" hint-placeholder-val="{{ false }}">
+              <p role="alert" style="margin:0;font-size:14px;line-height:1.5;color:var(--deal);background:var(--deal-soft);border-radius:6px;padding:12px">{{ payErrorText }}</p>
+            </sc-if>
+            <div style="margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:20px">
+              <button type="button" onClick="{{ toShipping }}" style="background:none;border:0;padding:0;font:400 13.5px 'Geist',sans-serif;color:var(--muted);cursor:pointer" style-hover="color:var(--ink)">← Back to shipping</button>
+              <button type="submit" style="margin-left:auto;min-height:50px;padding:0 32px;border:0;border-radius:5px;background:var(--ink);color:var(--on-ink);font:600 15px 'Geist',sans-serif;cursor:pointer" style-hover="background:var(--ink-hover)">Review order</button>
+            </div>
+          </form>
+          <aside aria-labelledby="order-summary-title" style="border:1px solid var(--line-2);border-radius:6px;background:var(--panel);padding:22px;display:flex;flex-direction:column;gap:16px;align-self:start;min-width:0">
+            <h2 id="order-summary-title" style="margin:0;font-size:16px;font-weight:600">Order summary</h2>
+            <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px">
+              <sc-for list="{{ cartLines }}" as="l" hint-placeholder-count="2">
+                <li style="display:flex;align-items:center;gap:12px">
+                  <span aria-hidden="true" style="width:52px;height:52px;flex:none;border-radius:4px;background:repeating-linear-gradient(135deg,var(--stripe) 0 7px,var(--stripe-alt) 7px 14px);display:block"></span>
+                  <p style="margin:0;font-size:13px;line-height:1.45;color:var(--muted);min-width:0"><strong style="color:var(--ink);font-weight:600">{{ l.shortName }}</strong><br>{{ l.summaryMeta }}</p>
+                  <span style="margin-left:auto;font-size:13.5px;font-weight:600">{{ l.lineTotalText }}</span>
+                </li>
+              </sc-for>
+            </ul>
+            <dl style="margin:0;border-top:1px solid var(--line-2);padding-top:14px;display:flex;flex-direction:column;gap:8px;font-size:13.5px;color:var(--muted)">
+              <div style="display:flex"><dt>Subtotal</dt><dd style="margin:0 0 0 auto;color:var(--ink)">{{ subtotalText }}</dd></div>
+              <div style="display:flex"><dt>Delivery</dt><dd style="margin:0 0 0 auto;color:var(--ink)">Free</dd></div>
+              <div style="display:flex"><dt>Tax</dt><dd style="margin:0 0 0 auto;color:var(--ink)">{{ taxText }}</dd></div>
+            </dl>
+            <p style="margin:0;border-top:1px solid var(--line-3);padding-top:14px;display:flex;align-items:baseline">
+              <span style="font-size:15px;font-weight:600">Total</span>
+              <span style="margin-left:auto;font-size:22px;font-weight:600;letter-spacing:-.02em">{{ grandTotalText }}</span>
+            </p>
+          </aside>
+        </div>
+      </sc-if>
+
+      <!-- CHECKOUT: REVIEW -->
+      <sc-if value="{{ isReview }}" hint-placeholder-val="{{ false }}">
+        <div style="display:grid;grid-template-columns:{{ checkoutTracks }};align-items:start;gap:40px;max-width:1200px;margin:0 auto">
+          <div style="display:flex;flex-direction:column;gap:22px;min-width:0">
+            <h1 style="margin:0;font-size:24px;font-weight:600;letter-spacing:-.02em">Review your order</h1>
+            <dl style="margin:0;border:1px solid var(--line-2);border-radius:5px;display:flex;flex-direction:column">
+              <sc-for list="{{ reviewFacts }}" as="rf" hint-placeholder-count="3">
+                <div style="display:flex;align-items:flex-start;gap:16px;padding:16px 18px;border-bottom:{{ rf.border }};font-size:13.5px;line-height:1.5">
+                  <dt style="width:80px;flex:none;font-weight:600">{{ rf.k }}</dt>
+                  <dd style="margin:0;display:flex;flex:1;flex-wrap:wrap;gap:4px 16px;color:var(--muted)">
+                    {{ rf.v }}
+                    <sc-if value="{{ rf.canEdit }}" hint-placeholder-val="{{ true }}">
+                      <button type="button" onClick="{{ rf.edit }}" style="margin-left:auto;background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline" style-hover="color:var(--accent-strong)">Change</button>
+                    </sc-if>
+                  </dd>
+                </div>
+              </sc-for>
+            </dl>
+            <p style="margin:0;font-size:13px;color:var(--muted)">Anything you order can be returned free within 30 days.</p>
+            <div style="margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:20px">
+              <button type="button" onClick="{{ toPayment }}" style="background:none;border:0;padding:0;font:400 13.5px 'Geist',sans-serif;color:var(--muted);cursor:pointer" style-hover="color:var(--ink)">← Back to payment</button>
+              <button type="button" onClick="{{ placeOrder }}" style="margin-left:auto;min-height:50px;padding:0 32px;border:0;border-radius:5px;background:var(--ink);color:var(--on-ink);font:600 15px 'Geist',sans-serif;cursor:pointer" style-hover="background:var(--ink-hover)">Place order · {{ grandTotalText }}</button>
+            </div>
+          </div>
+          <aside aria-labelledby="order-summary-title" style="border:1px solid var(--line-2);border-radius:6px;background:var(--panel);padding:22px;display:flex;flex-direction:column;gap:16px;align-self:start;min-width:0">
+            <h2 id="order-summary-title" style="margin:0;font-size:16px;font-weight:600">Order summary</h2>
+            <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px">
+              <sc-for list="{{ cartLines }}" as="l" hint-placeholder-count="2">
+                <li style="display:flex;align-items:center;gap:12px">
+                  <span aria-hidden="true" style="width:52px;height:52px;flex:none;border-radius:4px;background:repeating-linear-gradient(135deg,var(--stripe) 0 7px,var(--stripe-alt) 7px 14px);display:block"></span>
+                  <p style="margin:0;font-size:13px;line-height:1.45;color:var(--muted);min-width:0"><strong style="color:var(--ink);font-weight:600">{{ l.shortName }}</strong><br>{{ l.summaryMeta }}</p>
+                  <span style="margin-left:auto;font-size:13.5px;font-weight:600">{{ l.lineTotalText }}</span>
+                </li>
+              </sc-for>
+            </ul>
+            <dl style="margin:0;border-top:1px solid var(--line-2);padding-top:14px;display:flex;flex-direction:column;gap:8px;font-size:13.5px;color:var(--muted)">
+              <div style="display:flex"><dt>Subtotal</dt><dd style="margin:0 0 0 auto;color:var(--ink)">{{ subtotalText }}</dd></div>
+              <div style="display:flex"><dt>Delivery</dt><dd style="margin:0 0 0 auto;color:var(--ink)">Free</dd></div>
+              <div style="display:flex"><dt>Tax</dt><dd style="margin:0 0 0 auto;color:var(--ink)">{{ taxText }}</dd></div>
+            </dl>
+            <p style="margin:0;border-top:1px solid var(--line-3);padding-top:14px;display:flex;align-items:baseline">
+              <span style="font-size:15px;font-weight:600">Total</span>
+              <span style="margin-left:auto;font-size:22px;font-weight:600;letter-spacing:-.02em">{{ grandTotalText }}</span>
+            </p>
+          </aside>
+        </div>
+      </sc-if>
+
+      <!-- ORDER CONFIRMATION -->
+      <sc-if value="{{ isOrder }}" hint-placeholder-val="{{ false }}">
+        <div style="animation:rise .35s ease both">
+          <p style="margin:0;font:500 10.5px/1 'Geist Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--subtle);color:var(--success)">Order confirmed</p>
+          <h1 style="margin:10px 0 0;font-size:{{ confirmSize }};font-weight:600;letter-spacing:-.02em;text-wrap:pretty">Thank you — order {{ orderId }} is placed.</h1>
+          <p style="margin:8px 0 0;font-size:14px;color:var(--muted)">A confirmation is on its way to {{ orderEmail }}. {{ orderStatusLine }}.</p>
+          <div style="margin-top:24px;display:flex;flex-wrap:wrap;gap:12px">
+            <button type="button" onClick="{{ trackThisOrder }}" style="min-height:48px;padding:0 24px;border:0;border-radius:5px;background:var(--ink);color:var(--on-ink);font:600 15px 'Geist',sans-serif;cursor:pointer" style-hover="background:var(--ink-hover)">Track this order</button>
+            <button type="button" onClick="{{ continueShoppingHref }}" style="min-height:48px;padding:0 24px;border:1px solid var(--line-4);border-radius:5px;background:var(--card);color:var(--ink);font:600 15px 'Geist',sans-serif;cursor:pointer" style-hover="border-color:var(--ink)">Continue shopping</button>
+          </div>
+          <div style="margin-top:40px;display:grid;grid-template-columns:{{ checkoutTracks }};align-items:start;gap:40px">
+            <section aria-labelledby="order-items-title" style="min-width:0">
+              <h2 id="order-items-title" style="margin:0 0 12px;font-size:16px;font-weight:600">Items</h2>
+              <ul style="margin:0;padding:0;list-style:none;border-top:1px solid var(--line-1)">
+                <sc-for list="{{ orderLines }}" as="l" hint-placeholder-count="2">
+                  <li style="display:flex;align-items:center;gap:16px;padding:16px 0;border-bottom:1px solid var(--line-1)">
+                    <span aria-hidden="true" style="width:64px;height:64px;flex:none;border-radius:4px;background:repeating-linear-gradient(135deg,var(--stripe) 0 7px,var(--stripe-alt) 7px 14px);display:block"></span>
+                    <div style="flex:1;min-width:0;font-size:14px;line-height:1.5">
+                      <button type="button" onClick="{{ l.open }}" style="background:none;border:0;padding:0;font:600 14px 'Geist',sans-serif;color:var(--ink);cursor:pointer;text-align:left" style-hover="text-decoration:underline">{{ l.name }}</button>
+                      <p style="margin:0;font-size:13px;color:var(--muted)">{{ l.meta }}</p>
+                    </div>
+                    <span style="font-size:14px;font-weight:600">{{ l.lineTotalText }}</span>
+                  </li>
+                </sc-for>
+              </ul>
+            </section>
+            <aside style="border:1px solid var(--line-2);border-radius:6px;background:var(--panel);padding:22px;display:flex;flex-direction:column;gap:16px;align-self:start;min-width:0">
+              <dl style="margin:0;display:flex;flex-direction:column;gap:12px;font-size:13.5px;line-height:1.5">
+                <sc-for list="{{ confirmFacts }}" as="fa" hint-placeholder-count="3">
+                  <div>
+                    <dt style="margin-bottom:6px;font:500 10.5px/1 'Geist Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--subtle)">{{ fa.k }}</dt>
+                    <dd style="margin:0;color:var(--ink)">{{ fa.v }}<br><span style="color:var(--muted)">{{ fa.sub }}</span></dd>
+                  </div>
+                </sc-for>
+              </dl>
+              <dl style="margin:0;border-top:1px solid var(--line-2);padding-top:14px;display:flex;flex-direction:column;gap:8px;font-size:13.5px;color:var(--muted)">
+                <div style="display:flex"><dt>Subtotal</dt><dd style="margin:0 0 0 auto;color:var(--ink)">{{ confirmSubtotal }}</dd></div>
+                <div style="display:flex"><dt>Delivery</dt><dd style="margin:0 0 0 auto;color:var(--ink)">Free</dd></div>
+                <div style="display:flex"><dt>Tax</dt><dd style="margin:0 0 0 auto;color:var(--ink)">{{ confirmTax }}</dd></div>
+              </dl>
+              <p style="margin:0;border-top:1px solid var(--line-3);padding-top:14px;display:flex;align-items:baseline">
+                <span style="font-size:15px;font-weight:600">Total</span>
+                <span style="margin-left:auto;font-size:22px;font-weight:600;letter-spacing:-.02em">{{ orderTotalText }}</span>
+              </p>
+            </aside>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- ACCOUNT OVERVIEW -->
+      <sc-if value="{{ isAcctHome }}" hint-placeholder-val="{{ false }}">
+        <div>
+          <h1 style="margin:0;font-size:28px;font-weight:600;letter-spacing:-.02em">Hello, {{ firstName }}</h1>
+          <p style="margin:4px 0 24px;font-size:14px;color:var(--muted)">{{ acctEmail }}</p>
+          <ul style="margin:0 0 40px;padding:0;list-style:none;display:grid;grid-template-columns:repeat({{ acctTileCols }},minmax(0,1fr));gap:16px">
+            <sc-for list="{{ acctTiles }}" as="t" hint-placeholder-count="3">
+              <li><button type="button" onClick="{{ t.open }}" style="width:100%;border:1px solid var(--line-2);border-radius:6px;background:var(--card);padding:20px;cursor:pointer;text-align:left;font:inherit;color:var(--ink);display:flex;flex-direction:column;gap:6px" style-hover="border-color:var(--ink)">
+                <span style="font:500 10.5px/1 'Geist Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--subtle)">{{ t.label }}</span>
+                <span style="font-size:26px;font-weight:600;letter-spacing:-.02em">{{ t.value }}</span>
+              </button></li>
+            </sc-for>
+          </ul>
+          <sc-if value="{{ hasRecentOrder }}" hint-placeholder-val="{{ true }}">
+            <section aria-labelledby="recent-order-title">
+              <div style="margin-bottom:12px;display:flex;align-items:baseline">
+                <h2 id="recent-order-title" style="margin:0;font-size:16px;font-weight:600">Most recent order</h2>
+                <button type="button" onClick="{{ goOrders }}" style="margin-left:auto;background:none;border:0;padding:0;font:400 14px 'Geist',sans-serif;color:var(--accent);cursor:pointer" style-hover="text-decoration:underline">All orders</button>
+              </div>
+              <sc-for list="{{ recentOrder }}" as="o" hint-placeholder-count="1">
+                <article style="border:1px solid var(--line-2);border-radius:6px;overflow:hidden">
+                  <div style="background:var(--canvas);border-bottom:1px solid var(--line-1);padding:13px 18px;display:flex;gap:32px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--muted)">
+                    <span><strong style="color:var(--ink);font-weight:600">Order</strong> <span style="font-family:'Geist Mono',monospace">{{ o.id }}</span></span>
+                    <span><strong style="color:var(--ink);font-weight:600">Placed</strong> {{ o.placed }}</span>
+                    <span><strong style="color:var(--ink);font-weight:600">Total</strong> {{ o.totalText }}</span>
+                    <span style="margin-left:auto;font-weight:600;color:{{ o.statusInk }}">{{ o.status }}</span>
+                  </div>
+                  <div style="padding:18px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+                    <span aria-hidden="true" style="width:64px;height:64px;flex:none;border-radius:4px;background:repeating-linear-gradient(135deg,var(--stripe) 0 7px,var(--stripe-alt) 7px 14px);display:block"></span>
+                    <div style="flex:1;min-width:170px;font-size:14px;line-height:1.5">
+                      <p style="margin:0;font-weight:600">{{ o.headline }}</p>
+                      <p style="margin:0;color:var(--muted);font-size:13px">{{ o.sub }}</p>
+                    </div>
+                    <button type="button" onClick="{{ o.open }}" style="padding:10px 14px;border:0;border-radius:4px;background:var(--ink);color:var(--on-ink);font:600 13.5px 'Geist',sans-serif;cursor:pointer" style-hover="background:var(--ink-hover)">View order</button>
+                  </div>
+                </article>
+              </sc-for>
+            </section>
+          </sc-if>
+        </div>
+      </sc-if>
+
+      <!-- ORDERS -->
+      <sc-if value="{{ isOrders }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:20px">
+          <h1 style="margin:0 0 22px;font-size:28px;font-weight:600;letter-spacing:-.02em">Orders</h1>
+          <sc-if value="{{ noOrders }}" hint-placeholder-val="{{ false }}">
+            <p style="margin:0;font-size:14px;color:var(--muted)">No orders yet. <button type="button" onClick="{{ openDrawer }}" style="background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline">Start with a department</button>.</p>
+          </sc-if>
+          <sc-for list="{{ orderList }}" as="o" hint-placeholder-count="2">
+            <article style="border:1px solid var(--line-2);border-radius:6px;overflow:hidden">
+              <div style="background:var(--canvas);border-bottom:1px solid var(--line-1);padding:13px 18px;display:flex;gap:32px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--muted)">
+                <span><strong style="color:var(--ink);font-weight:600">Order</strong> <span style="font-family:'Geist Mono',monospace">{{ o.id }}</span></span>
+                <span><strong style="color:var(--ink);font-weight:600">Placed</strong> {{ o.placed }}</span>
+                <span><strong style="color:var(--ink);font-weight:600">Total</strong> {{ o.totalText }}</span>
+                <span style="margin-left:auto;font-weight:600;color:{{ o.statusInk }}">{{ o.status }}</span>
+              </div>
+              <div style="padding:18px;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+                <span aria-hidden="true" style="width:64px;height:64px;flex:none;border-radius:4px;background:repeating-linear-gradient(135deg,var(--stripe) 0 7px,var(--stripe-alt) 7px 14px);display:block"></span>
+                <div style="flex:1;min-width:170px;font-size:14px;line-height:1.5">
+                  <p style="margin:0;font-weight:600">{{ o.headline }}</p>
+                  <p style="margin:0;color:var(--muted);font-size:13px">{{ o.sub }}</p>
+                </div>
+                <div style="display:flex;gap:10px;flex-wrap:wrap">
+                  <sc-if value="{{ o.delivered }}" hint-placeholder-val="{{ true }}">
+                    <button type="button" onClick="{{ o.buyAgain }}" style="padding:10px 14px;border:1px solid var(--line-3);border-radius:4px;background:var(--card);color:var(--ink);font:500 13.5px 'Geist',sans-serif;cursor:pointer" style-hover="border-color:var(--ink)">Buy again</button>
+                    <button type="button" onClick="{{ o.startReturn }}" style="padding:10px 14px;border:1px solid var(--line-3);border-radius:4px;background:var(--card);color:var(--ink);font:500 13.5px 'Geist',sans-serif;cursor:pointer" style-hover="border-color:var(--ink)">Start a return</button>
+                  </sc-if>
+                  <sc-if value="{{ o.inFlight }}" hint-placeholder-val="{{ false }}">
+                    <button type="button" onClick="{{ o.track }}" style="padding:10px 14px;border:1px solid var(--line-3);border-radius:4px;background:var(--card);color:var(--ink);font:500 13.5px 'Geist',sans-serif;cursor:pointer" style-hover="border-color:var(--ink)">Track parcel</button>
+                  </sc-if>
+                  <button type="button" onClick="{{ o.open }}" style="padding:10px 14px;border:0;border-radius:4px;background:var(--ink);color:var(--on-ink);font:600 13.5px 'Geist',sans-serif;cursor:pointer" style-hover="background:var(--ink-hover)">View order</button>
+                </div>
+              </div>
+            </article>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <!-- ORDER DETAIL -->
+      <sc-if value="{{ isOrderDetail }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:26px">
+          <div style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap">
+            <h1 style="margin:0;font-size:28px;font-weight:600;letter-spacing:-.02em">Order {{ odId }}</h1>
+            <p style="margin:0 0 4px;font-size:14px;font-weight:600;color:{{ odStatusInk }}">{{ odStatus }}</p>
+            <sc-if value="{{ odDelivered }}" hint-placeholder-val="{{ false }}">
+              <button type="button" onClick="{{ odStartReturn }}" style="margin-left:auto;padding:10px 14px;border:1px solid var(--line-3);border-radius:4px;background:var(--card);color:var(--ink);font:500 13.5px 'Geist',sans-serif;cursor:pointer" style-hover="border-color:var(--ink)">Start a return</button>
+            </sc-if>
+          </div>
+          <ol style="margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:12.5px">
+            <sc-for list="{{ odProgress }}" as="st" hint-placeholder-count="3">
+              <li style="display:flex;flex-direction:column;gap:8px">
+                <span aria-hidden="true" style="height:6px;border-radius:3px;background:{{ st.bar }};display:block"></span>
+                <span style="color:{{ st.ink }};font-weight:{{ st.weight }}">{{ st.name }}</span>
+              </li>
+            </sc-for>
+          </ol>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:36px;align-items:start">
+            <ul style="margin:0;padding:0;list-style:none;border-top:1px solid var(--line-1);min-width:0">
+              <sc-for list="{{ odLines }}" as="l" hint-placeholder-count="2">
+                <li style="display:flex;align-items:center;gap:16px;padding:16px 0;border-bottom:1px solid var(--line-1)">
+                  <span aria-hidden="true" style="width:64px;height:64px;flex:none;border-radius:4px;background:repeating-linear-gradient(135deg,var(--stripe) 0 7px,var(--stripe-alt) 7px 14px);display:block"></span>
+                  <div style="flex:1;min-width:0;font-size:14px;line-height:1.5">
+                    <button type="button" onClick="{{ l.open }}" style="background:none;border:0;padding:0;font:600 14px 'Geist',sans-serif;color:var(--ink);cursor:pointer;text-align:left" style-hover="text-decoration:underline">{{ l.name }}</button>
+                    <p style="margin:0;font-size:13px;color:var(--muted)">{{ l.meta }}</p>
+                  </div>
+                  <span style="font-size:14px;font-weight:600">{{ l.lineTotalText }}</span>
+                </li>
+              </sc-for>
+            </ul>
+            <aside style="border:1px solid var(--line-2);border-radius:6px;background:var(--panel);padding:22px;display:flex;flex-direction:column;gap:16px;min-width:0">
+              <dl style="margin:0;display:flex;flex-direction:column;gap:12px;font-size:13.5px;line-height:1.5">
+                <sc-for list="{{ odFacts }}" as="fa" hint-placeholder-count="3">
+                  <div>
+                    <dt style="margin-bottom:6px;font:500 10.5px/1 'Geist Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--subtle)">{{ fa.k }}</dt>
+                    <dd style="margin:0;color:var(--ink)">{{ fa.v }}<br><span style="color:var(--muted)">{{ fa.sub }}</span></dd>
+                  </div>
+                </sc-for>
+              </dl>
+              <dl style="margin:0;border-top:1px solid var(--line-2);padding-top:14px;display:flex;flex-direction:column;gap:8px;font-size:13.5px;color:var(--muted)">
+                <div style="display:flex"><dt>Subtotal</dt><dd style="margin:0 0 0 auto;color:var(--ink)">{{ odSubtotalText }}</dd></div>
+                <div style="display:flex"><dt>Delivery</dt><dd style="margin:0 0 0 auto;color:var(--ink)">Free</dd></div>
+                <div style="display:flex"><dt>Tax</dt><dd style="margin:0 0 0 auto;color:var(--ink)">{{ odTaxText }}</dd></div>
+              </dl>
+              <p style="margin:0;border-top:1px solid var(--line-3);padding-top:14px;display:flex;align-items:baseline">
+                <span style="font-size:15px;font-weight:600">Total</span>
+                <span style="margin-left:auto;font-size:22px;font-weight:600;letter-spacing:-.02em">{{ odTotalText }}</span>
+              </p>
+            </aside>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- RETURNS -->
+      <sc-if value="{{ isReturns }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:22px">
+          <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+            <h1 style="margin:0;font-size:28px;font-weight:600;letter-spacing:-.02em">Returns</h1>
+            <sc-if value="{{ hasEligible }}" hint-placeholder-val="{{ true }}">
+              <button type="button" onClick="{{ goReturnNew }}" style="margin-left:auto;padding:10px 14px;border:0;border-radius:4px;background:var(--ink);color:var(--on-ink);font:600 13.5px 'Geist',sans-serif;cursor:pointer" style-hover="background:var(--ink-hover)">Start a return</button>
+            </sc-if>
+          </div>
+          <sc-if value="{{ returnStarted }}" hint-placeholder-val="{{ false }}">
+            <p role="status" style="margin:0;font-size:13.5px;line-height:1.65;color:var(--accent-strong);background:var(--accent-soft);border-radius:6px;padding:16px">Return requested for order {{ returnStartedId }}. We&apos;ve emailed you a prepaid label — drop the parcel at any courier point within 14 days.</p>
+          </sc-if>
+          <section>
+            <h2 style="margin:0 0 12px;font-size:16px;font-weight:600">Eligible for return</h2>
+            <sc-if value="{{ hasEligible }}" hint-placeholder-val="{{ true }}">
+              <ul style="margin:0;padding:0;list-style:none;border-top:1px solid var(--line-1)">
+                <sc-for list="{{ eligibleItems }}" as="e" hint-placeholder-count="2">
+                  <li style="display:flex;flex-wrap:wrap;align-items:center;gap:16px;padding:16px 0;border-bottom:1px solid var(--line-1)">
+                    <span aria-hidden="true" style="width:56px;height:56px;flex:none;border-radius:4px;background:repeating-linear-gradient(135deg,var(--stripe) 0 7px,var(--stripe-alt) 7px 14px);display:block"></span>
+                    <div style="flex:1;min-width:160px;font-size:14px;line-height:1.5">
+                      <p style="margin:0;font-weight:600">{{ e.name }}</p>
+                      <p style="margin:0;font-size:13px;color:var(--muted)">{{ e.meta }}</p>
+                    </div>
+                    <button type="button" onClick="{{ e.start }}" style="padding:10px 14px;border:1px solid var(--line-3);border-radius:4px;background:var(--card);color:var(--ink);font:500 13.5px 'Geist',sans-serif;cursor:pointer" style-hover="border-color:var(--ink)">Return this item</button>
+                  </li>
+                </sc-for>
+              </ul>
+            </sc-if>
+            <sc-if value="{{ noEligible }}" hint-placeholder-val="{{ false }}">
+              <p style="margin:0;font-size:14px;line-height:1.6;color:var(--muted)">Nothing to return right now. Delivered items can be returned for 30 days.</p>
+            </sc-if>
+          </section>
+        </div>
+      </sc-if>
+
+      <!-- START A RETURN -->
+      <sc-if value="{{ isReturnNew }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:22px;max-width:640px">
+          <h1 style="margin:0;font-size:28px;font-weight:600;letter-spacing:-.02em">Start a return</h1>
+          <ol style="margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px 24px;font-size:13px;color:var(--muted)">
+            <sc-for list="{{ returnSteps }}" as="rs" hint-placeholder-count="3">
+              <li style="display:flex;align-items:center;gap:9px"><span aria-hidden="true" style="width:20px;height:20px;border-radius:10px;border:1px solid var(--line-4);display:flex;align-items:center;justify-content:center;font-size:11px;box-sizing:border-box">{{ rs.n }}</span>{{ rs.name }}</li>
+            </sc-for>
+          </ol>
+          <form onSubmit="{{ submitReturn }}" style="display:flex;flex-direction:column;gap:30px">
+            <fieldset style="border:0;margin:0;padding:0">
+              <legend style="padding:0 0 12px;font-size:16px;font-weight:600">1 · Choose an item</legend>
+              <div style="display:flex;flex-direction:column;gap:10px">
+                <sc-for list="{{ returnOptions }}" as="o" hint-placeholder-count="2">
+                  <button type="button" onClick="{{ o.pick }}" style="display:flex;align-items:center;gap:12px;border:{{ o.border }};border-radius:5px;padding:14px 16px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer;text-align:left;min-height:56px">
+                    <span aria-hidden="true" style="width:17px;height:17px;border-radius:50%;border:{{ o.dot }};flex:none;box-sizing:border-box"></span>
+                    <span style="flex:1;min-width:0;font-size:14px;line-height:1.45"><strong style="font-weight:500">{{ o.name }}</strong><br><span style="font-size:13px;color:var(--muted)">Order {{ o.orderId }}</span></span>
+                  </button>
+                </sc-for>
+              </div>
+            </fieldset>
+            <fieldset style="border:0;margin:0;padding:0">
+              <legend style="padding:0 0 12px;font-size:16px;font-weight:600">2 · Tell us why</legend>
+              <label style="display:flex;flex-direction:column;gap:6px">
+                <span style="font-size:12.5px;color:var(--muted)">Reason for return</span>
+                <select value="{{ returnReason }}" onChange="{{ setReturnReason }}" style="border:1px solid var(--field);border-radius:4px;padding:11px 13px;font:400 14px 'Geist',sans-serif;color:var(--ink);background:var(--card);min-height:44px">
+                  <option value="">Select a reason</option>
+                  <option value="Changed my mind">Changed my mind</option>
+                  <option value="Arrived damaged or faulty">Arrived damaged or faulty</option>
+                  <option value="Not as described">Not as described</option>
+                  <option value="Wrong item sent">Wrong item sent</option>
+                  <option value="Doesn't fit">Doesn&apos;t fit</option>
+                </select>
+              </label>
+            </fieldset>
+            <fieldset style="border:0;margin:0;padding:0">
+              <legend style="padding:0 0 12px;font-size:16px;font-weight:600">3 · Choose a refund</legend>
+              <div style="display:flex;flex-direction:column;gap:10px">
+                <sc-for list="{{ refundOptions }}" as="o" hint-placeholder-count="2">
+                  <button type="button" onClick="{{ o.pick }}" style="display:flex;align-items:center;gap:12px;border:{{ o.border }};border-radius:5px;padding:14px 16px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer;text-align:left;min-height:48px">
+                    <span aria-hidden="true" style="width:17px;height:17px;border-radius:50%;border:{{ o.dot }};flex:none;box-sizing:border-box"></span>
+                    <span style="font-size:14px">{{ o.name }}</span>
+                    <span style="margin-left:auto;font-size:12px;color:var(--subtle)">{{ o.note }}</span>
+                  </button>
+                </sc-for>
+              </div>
+            </fieldset>
+            <sc-if value="{{ returnError }}" hint-placeholder-val="{{ false }}">
+              <p role="status" style="margin:0;font-size:13px;line-height:1.5;color:var(--deal);background:var(--deal-soft);border-radius:4px;padding:12px 14px">{{ returnErrorText }}</p>
+            </sc-if>
+            <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">
+              <button type="button" onClick="{{ goReturns }}" style="background:none;border:0;padding:10px 0;font:400 13.5px 'Geist',sans-serif;color:var(--muted);cursor:pointer">Cancel</button>
+              <button type="submit" style="margin-left:auto;min-height:48px;padding:0 24px;border:0;border-radius:5px;background:var(--ink);color:var(--on-ink);font:600 15px 'Geist',sans-serif;cursor:pointer" style-hover="background:var(--ink-hover)">Submit return</button>
+            </div>
+          </form>
+        </div>
+      </sc-if>
+
+      <!-- WISHLIST -->
+      <sc-if value="{{ isWishlist }}" hint-placeholder-val="{{ false }}">
+        <div>
+          <h1 style="margin:0 0 22px;font-size:28px;font-weight:600;letter-spacing:-.02em">Wishlist</h1>
+          <sc-if value="{{ noWish }}" hint-placeholder-val="{{ true }}">
+            <p style="margin:0;font-size:14px;line-height:1.65;color:var(--muted)">Nothing saved yet. Use &ldquo;Save to wishlist&rdquo; on any product to keep it here. <button type="button" onClick="{{ openDrawer }}" style="background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline">Browse departments</button></p>
+          </sc-if>
+          <div style="display:grid;grid-template-columns:repeat({{ gridCols }},minmax(0,1fr));column-gap:{{ gridGapX }};row-gap:{{ gridGapY }}">
+            <sc-for list="{{ wishItems }}" as="p" hint-placeholder-count="3">
+              <div style="display:flex;flex-direction:column;gap:10px">
+                <button type="button" onClick="{{ p.open }}" style="background:none;border:0;padding:0;cursor:pointer;text-align:left;font:inherit;color:var(--ink);display:flex;flex-direction:column;gap:10px" style-hover="text-decoration:underline">
+                  <span aria-hidden="true" style="aspect-ratio:1;border-radius:5px;background:repeating-linear-gradient(135deg,var(--stripe) 0 7px,var(--stripe-alt) 7px 14px);display:block"></span>
+                  <span style="font-size:13.5px;line-height:1.45">{{ p.name }}</span>
+                  <span style="font-size:15px;font-weight:600">{{ p.priceText }}</span>
+                </button>
+                <button type="button" onClick="{{ p.remove }}" style="align-self:flex-start;background:none;border:0;padding:0;font:400 13px 'Geist',sans-serif;color:var(--muted);cursor:pointer;text-decoration:underline" style-hover="color:var(--ink)">Remove</button>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- ADDRESSES -->
+      <sc-if value="{{ isAddresses }}" hint-placeholder-val="{{ false }}">
+        <div>
+          <h1 style="margin:0;font-size:28px;font-weight:600;letter-spacing:-.02em">Addresses</h1>
+          <p style="margin:4px 0 24px;font-size:14px;color:var(--muted)">Addresses you&apos;ve shipped to. Add a new one during checkout.</p>
+          <ul style="margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat({{ addressCols }},minmax(0,1fr));gap:16px">
+            <sc-for list="{{ addressList }}" as="a" hint-placeholder-count="1">
+              <li style="border:1px solid var(--line-2);border-radius:6px;background:var(--card);padding:20px;font-size:14px;line-height:1.65">
+                <sc-if value="{{ a.recent }}" hint-placeholder-val="{{ true }}">
+                  <p style="margin:0 0 8px;font:500 10.5px/1 'Geist Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--subtle)">Most recent</p>
+                </sc-if>
+                <p style="margin:0;font-weight:600">{{ a.name }}</p>
+                <p style="margin:0;color:var(--muted)">{{ a.line1 }}<br>{{ a.cityLine }}<br>{{ a.phone }}</p>
+              </li>
+            </sc-for>
+          </ul>
+        </div>
+      </sc-if>
+
+      <!-- PROFILE -->
+      <sc-if value="{{ isProfile }}" hint-placeholder-val="{{ false }}">
+        <div>
+          <h1 style="margin:0 0 24px;font-size:28px;font-weight:600;letter-spacing:-.02em">Profile &amp; security</h1>
+          <sc-if value="{{ profileSaved }}" hint-placeholder-val="{{ false }}">
+            <p role="status" style="margin:0 0 24px;max-width:480px;font-size:14px;color:var(--accent-strong);background:var(--accent-soft);border-radius:6px;padding:12px">Profile updated.</p>
+          </sc-if>
+          <form onSubmit="{{ saveProfile }}" style="display:flex;flex-direction:column;gap:16px;max-width:480px">
+            <div>
+              <label style="display:block;margin-bottom:6px;font-size:12.5px;color:var(--muted)">Name</label>
+              <input value="{{ profileName }}" onChange="{{ setProfileName }}" style="border:1px solid var(--field);border-radius:4px;padding:11px 13px;font:400 14px 'Geist',sans-serif;color:var(--ink);background:var(--card);min-height:44px;box-sizing:border-box;width:100%">
+            </div>
+            <div>
+              <label style="display:block;margin-bottom:6px;font-size:12.5px;color:var(--muted)">Email</label>
+              <input value="{{ profileEmail }}" readonly aria-describedby="profile-email-note" style="border:1px solid var(--field);border-radius:4px;padding:11px 13px;font:400 14px 'Geist',sans-serif;color:var(--ink);background:var(--card);min-height:44px;box-sizing:border-box;width:100%;background:var(--canvas);color:var(--muted)">
+              <p id="profile-email-note" style="margin:6px 0 0;font-size:12px;color:var(--subtle)">Contact support to change the email on your account.</p>
+            </div>
+            <button type="submit" style="align-self:flex-start;min-height:48px;padding:0 24px;border:0;border-radius:5px;background:var(--ink);color:var(--on-ink);font:600 15px 'Geist',sans-serif;cursor:pointer" style-hover="background:var(--ink-hover)">Save changes</button>
+          </form>
+          <section aria-labelledby="sign-out-title" style="margin-top:40px;max-width:480px;border-top:1px solid var(--line-1);padding-top:24px">
+            <h2 id="sign-out-title" style="margin:0;font-size:16px;font-weight:600">Sign out</h2>
+            <p style="margin:4px 0 0;font-size:14px;color:var(--muted)">Signing out also clears checkout progress on this device.</p>
+            <button type="button" onClick="{{ signOut }}" style="margin-top:12px;padding:10px 14px;border:1px solid var(--line-4);border-radius:4px;background:var(--card);color:var(--ink);font:500 13.5px 'Geist',sans-serif;cursor:pointer" style-hover="border-color:var(--ink)">Sign out</button>
+          </section>
+        </div>
+      </sc-if>
+
+      <!-- TRACK -->
+      <sc-if value="{{ isTrack }}" hint-placeholder-val="{{ false }}">
+        <div style="display:grid;grid-template-columns:{{ trackTracks }};gap:{{ trackGap }}">
+          <div style="min-width:0">
+            <h1 style="margin:0;font-size:28px;font-weight:600;letter-spacing:-.02em">Track an order</h1>
+            <p style="margin:8px 0 0;font-size:14px;line-height:1.65;color:var(--muted)">No sign-in needed. Enter your order number and the email address you checked out with.</p>
+            <form onSubmit="{{ doTrack }}" style="margin-top:24px;display:flex;flex-direction:column;gap:16px">
+              <div>
+                <label style="display:block;margin-bottom:6px;font-size:12.5px;color:var(--muted)">Order number</label>
+                <input value="{{ trackId }}" onChange="{{ setTrackId }}" placeholder="e.g. 1001" autocomplete="off" style="border:1px solid var(--field);border-radius:4px;padding:11px 13px;font:400 14px 'Geist',sans-serif;color:var(--ink);background:var(--card);min-height:44px;box-sizing:border-box;width:100%">
+              </div>
+              <div>
+                <label style="display:block;margin-bottom:6px;font-size:12.5px;color:var(--muted)">Email</label>
+                <input value="{{ trackEmail }}" onChange="{{ setTrackEmail }}" type="email" autocomplete="email" style="border:1px solid var(--field);border-radius:4px;padding:11px 13px;font:400 14px 'Geist',sans-serif;color:var(--ink);background:var(--card);min-height:44px;box-sizing:border-box;width:100%">
+              </div>
+              <button type="submit" style="align-self:flex-start;min-height:48px;padding:0 24px;border:0;border-radius:5px;background:var(--ink);color:var(--on-ink);font:600 15px 'Geist',sans-serif;cursor:pointer" style-hover="background:var(--ink-hover)">Track order</button>
+            </form>
+            <div aria-live="polite" style="margin-top:24px">
+              <sc-if value="{{ trackMissing }}" hint-placeholder-val="{{ false }}">
+                <p style="margin:0;font-size:14px;line-height:1.55;color:var(--deal);background:var(--deal-soft);border-radius:6px;padding:16px">We couldn&apos;t find an order with that number and email. Check both and try again.</p>
+              </sc-if>
+              <sc-if value="{{ trackFound }}" hint-placeholder-val="{{ false }}">
+                <div style="border:1px solid var(--line-2);border-radius:6px;background:var(--card);padding:20px">
+                  <p style="margin:0;font:500 10.5px/1 'Geist Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--subtle)">Order {{ trackOrderId }}</p>
+                  <p style="margin:8px 0 0;font-size:18px;font-weight:600">{{ trackOrderStatus }}</p>
+                  <p style="margin:0;font-size:14px;color:var(--muted)">Placed {{ trackOrderPlaced }}</p>
+                  <ul style="margin:12px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:14px">
+                    <sc-for list="{{ trackOrderItems }}" as="it" hint-placeholder-count="2">
+                      <li>{{ it.line }}</li>
+                    </sc-for>
+                  </ul>
+                </div>
+              </sc-if>
+            </div>
+          </div>
+          <aside style="border:1px solid var(--line-2);border-radius:6px;background:var(--card);padding:20px;align-self:start;font-size:14px;line-height:1.65;color:var(--muted);min-width:0">
+            <p style="margin:0;color:var(--ink);font-weight:600">Have an account?</p>
+            <p style="margin:4px 0 0"><button type="button" onClick="{{ goAccountOrders }}" style="background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer" style-hover="text-decoration:underline">Your orders</button> shows every order with tracking, returns and receipts.</p>
+          </aside>
+        </div>
+      </sc-if>
+
+      <!-- 404 -->
+      <sc-if value="{{ isNotFound }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:16px;align-items:flex-start;padding:60px 0;max-width:560px">
+          <span style="font:500 10.5px/1 'Geist Mono',monospace;letter-spacing:.14em;color:var(--subtle)">404</span>
+          <h1 style="margin:0;font-size:32px;font-weight:600;letter-spacing:-.02em;text-wrap:pretty">We couldn&apos;t find that page.</h1>
+          <p style="margin:0;font-size:14px;line-height:1.6;color:var(--muted)">It may have moved, or the link may be mistyped. The header and footer stay put so you are never stranded.</p>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:4px">
+            <button type="button" onClick="{{ goHome }}" style="min-height:48px;padding:0 24px;border:0;border-radius:5px;background:var(--ink);color:var(--on-ink);font:600 15px 'Geist',sans-serif;cursor:pointer" style-hover="background:var(--ink-hover)">Go to the home page</button>
+            <button type="button" onClick="{{ goSearch }}" style="min-height:48px;padding:0 24px;border:1px solid var(--line-4);border-radius:5px;background:var(--card);color:var(--ink);font:600 15px 'Geist',sans-serif;cursor:pointer" style-hover="border-color:var(--ink)">Search products</button>
+          </div>
+        </div>
+      </sc-if>
+    </div>
+  </div>
+
+  <sc-if value="{{ showBarSpacer }}" hint-placeholder-val="{{ false }}">
+    <div aria-hidden="true" style="height:76px;flex:none"></div>
+  </sc-if>
+
+  <sc-if value="{{ showFooter }}" hint-placeholder-val="{{ true }}">
+    <div style="border-top:1px solid var(--line-1);margin-top:48px">
+      <div style="padding:40px {{ pagePad }};display:grid;grid-template-columns:{{ footerTracks }};gap:36px;border-bottom:1px solid var(--line-1);max-width:1440px;margin:0 auto;box-sizing:border-box">
+        <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
+          <span style="font:700 19px 'Geist',sans-serif;letter-spacing:-.02em">NextShop</span>
+          <p style="margin:0;font-size:13px;line-height:1.65;color:var(--muted);max-width:32ch">Twelve departments, 5,000+ products, free 30-day returns on everything.</p>
+        </div>
+        <sc-for list="{{ footerCols }}" as="col" hint-placeholder-count="4">
+          <div style="min-width:0">
+            <h2 style="margin:0 0 14px;font:500 10.5px/1 'Geist Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--subtle)">{{ col.title }}</h2>
+            <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:11px;font-size:13.5px">
+              <sc-for list="{{ col.links }}" as="lk" hint-placeholder-count="4">
+                <li>
+                  <sc-if value="{{ lk.linked }}" hint-placeholder-val="{{ true }}">
+                    <button type="button" onClick="{{ lk.open }}" style="background:none;border:0;padding:0;font:400 13.5px 'Geist',sans-serif;color:var(--ink);cursor:pointer;text-align:left" style-hover="text-decoration:underline">{{ lk.name }}</button>
+                  </sc-if>
+                  <sc-if value="{{ lk.plain }}" hint-placeholder-val="{{ false }}"><span style="color:var(--muted)">{{ lk.name }}</span></sc-if>
+                </li>
+              </sc-for>
+            </ul>
+          </div>
+        </sc-for>
+      </div>
+      <div style="padding:18px {{ pagePad }};display:flex;align-items:center;gap:8px 24px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);background:var(--canvas)">
+        <span>© 2026 NextShop</span><span>Privacy</span><span>Terms</span><span>Cookies</span><span>Accessibility</span>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ showMiniFooter }}" hint-placeholder-val="{{ false }}">
+    <div style="border-top:1px solid var(--line-2);margin-top:48px;padding:18px {{ pagePad }};display:flex;align-items:center;gap:8px 24px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);background:var(--canvas)">
+      <span>© 2026 NextShop</span><span>Privacy</span><span>Terms</span><span>Cookies</span><span>Accessibility</span>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ drawerOpen }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;inset:0;background:var(--scrim);z-index:60;display:flex">
+      <div role="dialog" aria-label="All departments" style="width:min(560px,100%);background:var(--card);display:flex;flex-direction:column;animation:rise .2s ease both">
+        <div style="padding:10px 8px 10px 16px;border-bottom:1px solid var(--line-1);display:flex;align-items:center;gap:16px;flex:none">
+          <span style="font-size:17px;font-weight:600">All departments</span>
+          <button type="button" onClick="{{ closeDrawer }}" aria-label="Close departments" style="margin-left:auto;background:none;border:0;padding:0;width:44px;height:44px;font:400 20px 'Geist',sans-serif;color:var(--muted);cursor:pointer">✕</button>
+        </div>
+        <div style="flex:1;min-height:0;display:flex">
+          <ul style="margin:0;padding:0;list-style:none;width:172px;flex:none;background:var(--canvas);border-right:1px solid var(--line-1);overflow-y:auto">
+            <sc-for list="{{ drawerDepts }}" as="d" hint-placeholder-count="12">
+              <li><button type="button" onClick="{{ d.hover }}" aria-pressed="{{ d.pressed }}" style="width:100%;padding:15px 14px;background:{{ d.bg }};border:0;border-left:3px solid {{ d.mark }};font:{{ d.weight }} 13.5px 'Geist',sans-serif;color:{{ d.ink }};cursor:pointer;text-align:left;min-height:48px" style-hover="color:var(--ink)">{{ d.name }}</button></li>
+            </sc-for>
+          </ul>
+          <div style="flex:1;padding:16px;overflow-y:auto;min-width:0">
+            <p style="margin:0 0 10px;font:500 10.5px/1 'Geist Mono',monospace;letter-spacing:.12em;color:var(--subtle)">{{ drawerDeptName }}</p>
+            <ul style="margin:0;padding:0;list-style:none">
+              <li><button type="button" onClick="{{ drawerShopAll }}" style="width:100%;padding:13px 0;border:0;border-bottom:1px solid var(--line-1);background:none;font:600 14px 'Geist',sans-serif;color:var(--ink);cursor:pointer;text-align:left;display:flex;align-items:center;min-height:48px" style-hover="text-decoration:underline">Shop all<span aria-hidden="true" style="margin-left:auto;color:var(--faint)">›</span></button></li>
+              <sc-for list="{{ drawerCats }}" as="c" hint-placeholder-count="5">
+                <li><button type="button" onClick="{{ c.open }}" style="width:100%;padding:13px 0;border:0;border-bottom:1px solid var(--line-1);background:none;font:400 14px 'Geist',sans-serif;color:var(--ink);cursor:pointer;text-align:left;display:flex;align-items:center;min-height:48px" style-hover="text-decoration:underline">{{ c.name }}<span aria-hidden="true" style="margin-left:auto;color:var(--faint)">›</span></button></li>
+              </sc-for>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <button type="button" onClick="{{ closeDrawer }}" aria-label="Close departments" style="flex:1;background:transparent;border:0;cursor:pointer"></button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ showBuyBar }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;left:0;right:0;bottom:0;z-index:45;background:var(--card);border-top:1px solid var(--line-2);padding:12px 16px 20px;display:flex;align-items:center;gap:10px;box-shadow:0 -4px 18px rgba(0,0,0,.08)">
+      <button type="button" onClick="{{ toggleWish }}" aria-pressed="{{ wishPressed }}" aria-label="{{ wishBtnLabel }}" style="width:52px;height:48px;flex:none;border:1px solid var(--line-3);border-radius:6px;background:var(--card);color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center">
+        <svg viewBox="0 0 24 24" fill="{{ heartFill }}" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:21px;height:21px"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"></path></svg>
+      </button>
+      <button type="button" onClick="{{ addPdp }}" style="flex:1;height:48px;border:0;border-radius:5px;background:var(--ink);color:var(--on-ink);font:600 15px 'Geist',sans-serif;cursor:pointer" style-hover="background:var(--ink-hover)">Add to cart · {{ pdpPriceText }}</button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ showTabBar }}" hint-placeholder-val="{{ false }}">
+    <nav aria-label="Shortcuts" style="position:fixed;left:0;right:0;bottom:0;z-index:48;background:var(--card);border-top:1px solid var(--line-2);display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:10px">
+        <button type="button" onClick="{{ goHome }}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:58px;background:none;border:0;cursor:pointer;padding:6px 2px;color:{{ tabHomeInk }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:21px;height:21px"><path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z"></path></svg>
+          <span style="font:{{ tabHomeWeight }} 10.5px 'Geist',sans-serif">{{ tabHomeLabel }}</span>
+        </button>
+        <button type="button" onClick="{{ openDrawer }}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:58px;background:none;border:0;cursor:pointer;padding:6px 2px;color:{{ tabBrowseInk }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:21px;height:21px"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>
+          <span style="font:{{ tabBrowseWeight }} 10.5px 'Geist',sans-serif">{{ tabBrowseLabel }}</span>
+        </button>
+        <button type="button" onClick="{{ goSearch }}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:58px;background:none;border:0;cursor:pointer;padding:6px 2px;color:{{ tabSearchInk }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:21px;height:21px"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4 4"></path></svg>
+          <span style="font:{{ tabSearchWeight }} 10.5px 'Geist',sans-serif">{{ tabSearchLabel }}</span>
+        </button>
+        <button type="button" onClick="{{ goWishlist }}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:58px;background:none;border:0;cursor:pointer;padding:6px 2px;color:{{ tabSavedInk }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:21px;height:21px"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"></path></svg>
+          <span style="font:{{ tabSavedWeight }} 10.5px 'Geist',sans-serif">{{ tabSavedLabel }}</span>
+        </button>
+        <button type="button" onClick="{{ goCart }}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:58px;background:none;border:0;cursor:pointer;padding:6px 2px;color:{{ tabCartInk }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:21px;height:21px"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"></path></svg>
+          <span style="font:{{ tabCartWeight }} 10.5px 'Geist',sans-serif">{{ tabCartLabel }}</span>
+        </button>
+    </nav>
+  </sc-if>
+
+  <sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}">
+    <div role="status" style="position:fixed;left:50%;bottom:{{ toastBottom }};transform:translateX(-50%);z-index:70;background:var(--ink);color:var(--on-ink);border-radius:6px;padding:14px 20px;display:flex;align-items:center;gap:16px;font-size:14px;font-weight:500;box-shadow:0 8px 28px rgba(0,0,0,.28);max-width:calc(100vw - 32px)">
+      <span>{{ toastText }}</span>
+      <button type="button" onClick="{{ toastAction }}" style="background:none;border:0;padding:4px 0;font:600 14px 'Geist',sans-serif;color:var(--on-ink);cursor:pointer;text-decoration:underline;white-space:nowrap">{{ toastCta }}</button>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;theme&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;Light&quot;,&quot;Dark&quot;],&quot;default&quot;:&quot;Light&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Prototype&quot;},&quot;startRoute&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;Home&quot;,&quot;All products&quot;,&quot;Category&quot;,&quot;Product&quot;,&quot;Cart&quot;,&quot;Sign in&quot;,&quot;Orders&quot;,&quot;Track order&quot;],&quot;default&quot;:&quot;Home&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Prototype&quot;},&quot;signedInStart&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Prototype&quot;}}">
+
+const sub = (str) => str.split("|").map((e) => { const [slug, name] = e.split(":"); return { slug, name }; });
+const cats = (str) => sub(str);
+
+const DEPTS = [
+  { slug:"electronics", name:"Electronics", featured:true, cats:[
+    { slug:"audio", name:"Audio", subs: sub("headphones:Headphones|speakers:Speakers|turntables:Turntables|amplifiers:Amplifiers") },
+    { slug:"computers", name:"Computers", subs: sub("laptops:Laptops|monitors:Monitors|accessories:Accessories") },
+    { slug:"phones", name:"Phones", subs: sub("smartphones:Smartphones|cases:Cases|chargers:Chargers") },
+    { slug:"cameras", name:"Cameras" }, { slug:"wearables", name:"Wearables" }, { slug:"gaming", name:"Gaming" } ] },
+  { slug:"home", name:"Home", featured:true, cats: cats("kitchen:Kitchen|furniture:Furniture|bedding:Bedding|lighting:Lighting|storage:Storage") },
+  { slug:"apparel", name:"Apparel", featured:true, cats: cats("women:Women|men:Men|kids:Kids|shoes:Shoes|accessories:Accessories") },
+  { slug:"beauty", name:"Beauty", featured:true, cats: cats("skincare:Skincare|makeup:Makeup|haircare:Haircare|fragrance:Fragrance") },
+  { slug:"sports", name:"Sports", featured:true, cats: cats("fitness:Fitness|running:Running|cycling:Cycling|outdoor:Outdoor") },
+  { slug:"grocery", name:"Grocery", featured:true, cats: cats("pantry:Pantry|snacks:Snacks|beverages:Beverages|breakfast:Breakfast") },
+  { slug:"toys", name:"Toys", cats: cats("building-sets:Building sets|puzzles:Puzzles|outdoor-play:Outdoor play|plush:Plush") },
+  { slug:"books", name:"Books", cats: cats("fiction:Fiction|non-fiction:Non-fiction|childrens:Children's|cookbooks:Cookbooks") },
+  { slug:"garden", name:"Garden", cats: cats("tools:Tools|plants:Plants & seeds|outdoor-furniture:Outdoor furniture|watering:Watering") },
+  { slug:"pets", name:"Pets", cats: cats("dogs:Dogs|cats:Cats|aquatics:Aquatics") },
+  { slug:"health", name:"Health", cats: cats("vitamins:Vitamins|personal-care:Personal care|first-aid:First aid") },
+  { slug:"office", name:"Office", cats: cats("stationery:Stationery|desk:Desk accessories|printers:Printers & ink") }
+];
+
+// lib/catalog.ts — BLACK / SAND / SLATE are the only colourways the catalog defines.
+const BLACK = { name: "Matte black", hex: "#171717" };
+const SAND = { name: "Sand", hex: "#c9c5bd" };
+const SLATE = { name: "Slate", hex: "#5c6470" };
+const COLOURWAYS = { T: [BLACK, SAND, SLATE], BS: [BLACK, SAND], BL: [BLACK, SLATE],
+  LB: [SLATE, BLACK], LS: [SLATE, SAND], SL: [SAND, SLATE], SB: [SAND, BLACK], "": [] };
+
+// [path, name, brand, price, compareAt (0 = not on sale), rating, reviews, colourway]
+const ROWS = [
+  ["electronics/audio/headphones","Studio Over-Ear Monitor, matte black","Aurelis Audio",248,299,4.4,1284,"T"],
+  ["electronics/audio/headphones","Everyday Wireless Earbuds, 2nd gen","Aurelis Audio",89,0,4.8,6041,"BS"],
+  ["electronics/audio/headphones","Open-Back Reference Headphone","Harlow",459,0,4.3,402,""],
+  ["electronics/audio/headphones","Noise-Cancelling Travel Set","Northwind",312,0,4.4,917,"BL"],
+  ["electronics/audio/headphones","Compact On-Ear, four colourways","Harlow",129,0,4.2,233,"T"],
+  ["electronics/audio/headphones","Sport Clip Earphone, sweatproof","Northwind",64,0,4.1,1760,"LB"],
+  ["electronics/audio/headphones","Wired Studio Headphone, coiled cable","Aurelis Audio",179,0,4.7,508,""],
+  ["electronics/audio/headphones","Bone-Conduction Runner, open ear","Stride Labs",142,0,3.4,96,""],
+  ["electronics/audio/speakers","Bookshelf Speaker Pair","Harlow",389,449,4.6,318,"BS"],
+  ["electronics/audio/speakers","Portable Waterproof Speaker","Northwind",99,0,4.5,2240,"T"],
+  ["electronics/audio/speakers","Smart Speaker Mini","Lumen",49,69,4.2,3105,"BS"],
+  ["electronics/audio/turntables","Belt-Drive Turntable, walnut","Harlow",329,0,4.5,187,""],
+  ["electronics/audio/amplifiers","Integrated Stereo Amplifier","Aurelis Audio",599,0,4.7,88,""],
+  ["electronics/audio/amplifiers","Desktop Headphone Amp & DAC","Aurelis Audio",169,0,4.6,264,""],
+  ["electronics/computers/accessories","Braided USB-C Cable, 2 m","Lumen",18,0,4.6,5120,""],
+  ["electronics/computers/laptops","14-inch Ultralight Laptop","Vertex",1149,1299,4.5,642,"LS"],
+  ["electronics/computers/monitors","27-inch 4K Monitor","Vertex",379,0,4.4,1033,""],
+  ["electronics/phones/smartphones","Pixelline 8 Smartphone, 128 GB","Pixelline",699,0,4.5,2871,"T"],
+  ["electronics/phones/cases","Clear MagSafe Case","Lumen",29,0,4.3,4410,""],
+  ["electronics/phones/chargers","65 W GaN Wall Charger","Lumen",45,0,4.7,3988,""],
+  ["electronics/cameras","Compact Mirrorless Camera Body","Optika",899,0,4.6,356,""],
+  ["electronics/cameras","35 mm f/1.8 Prime Lens","Optika",449,0,4.8,212,""],
+  ["electronics/wearables","Everyday Smartwatch, 41 mm","Pixelline",249,279,4.3,1590,"T"],
+  ["electronics/wearables","Slim Fitness Band","Stride Labs",59,0,4.1,2230,"BL"],
+  ["electronics/gaming","Wireless Game Controller","Vertex",59,0,4.6,3120,"BS"],
+  ["electronics/gaming","Handheld Game Console","Vertex",349,0,4.7,890,""],
+  ["home/kitchen","Cast Iron Skillet, 26 cm","Ferro & Co",54,0,4.7,2210,""],
+  ["home/kitchen","Pour-Over Coffee Kettle","Ferro & Co",69,0,4.5,804,"BS"],
+  ["home/furniture","Oak Side Table","Hearth",189,0,4.4,156,""],
+  ["home/bedding","Stonewashed Linen Duvet Cover","Hearth",139,169,4.6,612,"SL"],
+  ["home/lighting","Ceramic Table Lamp","Lumen",79,0,4.3,298,"SB"],
+  ["home/storage","Stackable Pantry Bins, set of 4","Hearth",34,0,4.5,1120,""],
+  ["apparel/women","Relaxed Cotton Shirt","Fieldnote",49,0,4.3,530,"SL"],
+  ["apparel/men","Merino Crew Sweater","Fieldnote",89,110,4.6,745,"T"],
+  ["apparel/kids","Kids' Rain Jacket","Fieldnote",45,0,4.5,312,"LS"],
+  ["apparel/shoes","Everyday Canvas Sneaker","Stride Labs",65,0,4.4,2980,"T"],
+  ["apparel/accessories","Leather Card Wallet","Fieldnote",39,0,4.7,870,"BS"],
+  ["beauty/skincare","Daily Mineral Sunscreen SPF 50","Solace",24,0,4.6,5230,""],
+  ["beauty/skincare","Hydrating Night Cream","Solace",38,0,4.4,910,""],
+  ["beauty/makeup","Tinted Lip Balm Trio","Solace",18,0,4.2,1440,""],
+  ["beauty/haircare","Repair Shampoo, 500 ml","Solace",16,0,4.3,2010,""],
+  ["beauty/fragrance","Cedar & Fig Eau de Parfum","Maison Verre",72,0,4.5,380,""],
+  ["sports/fitness","Adjustable Dumbbell Pair","Stride Labs",229,0,4.6,690,""],
+  ["sports/fitness","Non-Slip Yoga Mat","Stride Labs",42,0,4.7,3310,"LS"],
+  ["sports/running","Lightweight Running Shoe","Stride Labs",119,140,4.5,1870,"T"],
+  ["sports/cycling","LED Bike Light Set","Northwind",35,0,4.4,1200,""],
+  ["sports/outdoor","2-Person Trekking Tent","Northwind",219,0,4.6,410,""],
+  ["grocery/pantry","Extra Virgin Olive Oil, 1 L","Ferro & Co",19,0,4.8,2650,""],
+  ["grocery/snacks","Sea Salt Almonds, 500 g","Harvest Row",12,0,4.6,3400,""],
+  ["grocery/beverages","Single-Origin Coffee Beans, 1 kg","Harvest Row",29,0,4.7,1980,""],
+  ["grocery/breakfast","Toasted Oat Granola","Harvest Row",8,0,4.5,1210,""],
+  ["toys/building-sets","Modular City Building Set","Kitebox",79,0,4.8,920,""],
+  ["toys/puzzles","1,000-Piece Map Puzzle","Kitebox",22,0,4.5,610,""],
+  ["toys/outdoor-play","Foam Rocket Launcher","Kitebox",25,0,4.3,480,""],
+  ["toys/plush","Sleepy Fox Plush","Kitebox",19,0,4.9,1330,""],
+  ["books/fiction","The Lighthouse Year","Paperlane",16,0,4.4,2300,""],
+  ["books/non-fiction","A Short History of Maps","Paperlane",24,0,4.6,870,""],
+  ["books/childrens","Goodnight, Harbour","Paperlane",12,0,4.8,1540,""],
+  ["books/cookbooks","Weeknight Vegetables","Paperlane",29,0,4.7,690,""],
+  ["garden/tools","Stainless Hand Trowel","Greenway",18,0,4.5,760,""],
+  ["garden/plants","Herb Seed Starter Kit","Greenway",24,0,4.3,540,""],
+  ["garden/outdoor-furniture","Folding Acacia Bistro Set","Greenway",199,0,4.4,230,""],
+  ["garden/watering","Expandable Garden Hose, 30 m","Greenway",44,0,4.1,1310,""],
+  ["pets/dogs","Orthopedic Dog Bed, large","Pawsome",89,0,4.7,1640,"LS"],
+  ["pets/cats","Scratching Post Tower","Pawsome",59,0,4.5,980,""],
+  ["pets/aquatics","LED Aquarium Starter Kit","Pawsome",119,0,4.2,210,""],
+  ["health/vitamins","Daily Multivitamin, 90 tablets","Solace",19,0,4.5,2760,""],
+  ["health/personal-care","Sonic Electric Toothbrush","Lumen",69,89,4.6,3120,"BS"],
+  ["health/first-aid","Family First Aid Kit","Solace",29,0,4.8,640,""],
+  ["office/stationery","Dot-Grid Notebook, A5","Paperlane",14,0,4.7,2890,"T"],
+  ["office/desk","Walnut Monitor Stand","Hearth",79,0,4.5,430,""],
+  ["office/printers","Compact Wireless Printer","Vertex",149,0,4,520,""]
+];
+
+// Row order sets ids, so /products/1 is the Studio Over-Ear Monitor, exactly as in lib/catalog.ts.
+const PRODUCTS = ROWS.map(([path, name, brand, price, compareAt, rating, reviews, cw], i) => ({
+  id: String(i + 1), name, brand, price, compareAt: compareAt || undefined,
+  rating, reviews, path: path.split("/"), colours: COLOURWAYS[cw]
+}));
+
+const DEALS = PRODUCTS.filter((p) => p.compareAt);
+const shortName = (p) => p.name.split(",")[0];
+const POPULAR = [...PRODUCTS].sort((a, b) => b.reviews - a.reviews).slice(0, 8);
+const discountPercent = (p) => (p.compareAt ? Math.round((1 - p.price / p.compareAt) * 100) : 0);
+
+const PAGE_SIZE = 12;
+const SORTS = { relevance: "Most relevant", "price-asc": "Price: low to high",
+  "price-desc": "Price: high to low", rating: "Customer rating", newest: "Newest" };
+// Mirrors nextjs-app/lib/format.ts — same Intl instances, so strings match the app exactly.
+const currencyFmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const countFmt = new Intl.NumberFormat("en-US");
+const shortDateFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const longDateFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const weekdayDateFmt = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+
+const money = (n) => currencyFmt.format(n);
+const fmtCount = (n) => countFmt.format(n);
+const stars = (r) => "★".repeat(Math.round(r)) + "☆".repeat(5 - Math.round(r));
+const fmtShort = (iso) => shortDateFmt.format(new Date(iso));
+const fmtDate = (iso) => longDateFmt.format(new Date(iso));
+const fmtWeekday = (iso) => weekdayDateFmt.format(new Date(iso)).replace(",", "");
+
+const dept = (slug) => DEPTS.find((d) => d.slug === slug);
+const prod = (id) => PRODUCTS.find((p) => p.id === id);
+const under = (path) => PRODUCTS.filter((p) => path.every((seg, i) => p.path[i] === seg));
+
+function resolvePath(path) {
+  const d = dept(path[0]);
+  if (!d) return undefined;
+  const trail = [{ label: d.name, path: [d.slug] }];
+  if (!path[1]) return { dept: d, trail };
+  const c = d.cats.find((x) => x.slug === path[1]);
+  if (!c) return undefined;
+  trail.push({ label: c.name, path: [d.slug, c.slug] });
+  if (!path[2]) return { dept: d, cat: c, trail };
+  const sc = (c.subs || []).find((x) => x.slug === path[2]);
+  if (!sc) return undefined;
+  trail.push({ label: sc.name, path: [d.slug, c.slug, sc.slug] });
+  return { dept: d, cat: c, sub: sc, trail };
+}
+
+// login/page.tsx checkoutStep(): the step ?next= lands on, or 0 when ?next= isn't checkout.
+const CHECKOUT_STEPS = ["shipping", "payment", "review"];
+function checkoutStepFor(next, ship, card, pay) {
+  if (!next) return 0;
+  const named = CHECKOUT_STEPS.indexOf(next.name);
+  if (named === -1 && next.name !== "checkout") return 0;
+  const addressDone = !!(ship.name && ship.line1 && ship.city && ship.postcode && ship.phone);
+  const paymentDone = addressDone && (pay !== "card" || card.no.replace(/\D/g, "").length >= 12);
+  const resumeAt = !addressDone ? 0 : !paymentDone ? 1 : 2;
+  return (named === -1 ? resumeAt : Math.min(named, resumeAt)) + 1;
+}
+
+const SEED_ORDERS = () => [
+  { id:"1001", email:"priya@example.com", placedAt:"2026-09-02", status:"delivered", deliveryDate:"2026-09-06",
+    items:[{ id:"1", name:"Studio Over-Ear Monitor, matte black", colour:"Matte black", qty:1, price:248 },
+           { id:"15", name:"Braided USB-C Cable, 2 m", qty:1, price:18 }],
+    subtotal:266, tax:21.28, total:287.28, ship:"Standard · 3–5 days", payment:"Card ending 4242",
+    shipTo: DEMO_ADDRESS },
+  { id:"0994", email:"priya@example.com", placedAt:"2026-08-24", status:"in-transit", deliveryDate:"2026-09-17",
+    items:[{ id:"6", name:"Sport Clip Earphone, sweatproof", colour:"Slate", qty:1, price:64 }],
+    subtotal:64, tax:5.12, total:69.12, ship:"Standard · 3–5 days", payment:"UPI",
+    shipTo: DEMO_ADDRESS }
+];
+
+const DEMO_ADDRESS = { name:"Priya Nair", line1:"41 Residency Rd", city:"Bengaluru", postcode:"560025", phone:"+91 98450 01234" };
+const formatAddress = (a) => a.line1 + ", " + a.city + " " + a.postcode;
+const PAYMENT_METHODS = { card: "Card", upi: "UPI", netbanking: "Net banking" };
+const paymentSummary = (pay, last4) => (pay === "card" && last4 ? "Card ending " + last4 : PAYMENT_METHODS[pay]);
+const addDays = (days) => { const d = new Date(2026, 8, 15); d.setDate(d.getDate() + days); return d; };
+const fmtWeekdayDate = (d) => weekdayDateFmt.format(d).replace(",", "");
+
+function statusLabel(o) {
+  if (o.status === "delivered") return "Delivered " + fmtShort(o.deliveryDate);
+  const arrives = "arrives " + fmtWeekday(o.deliveryDate);
+  return (o.status === "in-transit" ? "In transit · " : "Processing · ") + arrives;
+}
+
+function pageList(page, count) {
+  const wanted = new Set([1, count, page - 1, page, page + 1].concat(page <= 2 ? [2, 3] : []));
+  const list = [...wanted].filter((n) => n >= 1 && n <= count).sort((a, b) => a - b);
+  const out = [];
+  list.forEach((n, i) => { if (i > 0 && n - list[i - 1] > 1) out.push("gap"); out.push(n); });
+  return out;
+}
+
+const EMPTY_FILTERS = { types: [], min: null, max: null, rating: null, sort: "relevance", page: 1, deals: false };
+
+
+class Component extends DCLogic {
+  state = {
+    route: { name: "home" }, cart: [], wish: [], placed: [],
+    q: "", searchQ: "", filters: Object.assign({}, EMPTY_FILTERS),
+    minDraft: "", maxDraft: "",
+    drawer: false, drawerDept: "electronics", filterSheet: false, narrow: false,
+    signedIn: false, firstName: "there", email: "", pw: "", regName: "", authErrorText: "", resetSent: false,
+    pdpColour: {}, qty: 1, pdpTab: "overview", thumb: 0,
+    ship: { name:"", line1:"", city:"", postcode:"", phone:"" }, shipErrorText: "",
+    pay: "card", card: { no:"", exp:"", cvc:"" }, payErrorText: "",
+    lastOrderId: null, returnItem: "", returnReason: "", refund: "original", returnErrorText: "", returnStartedId: null,
+    trackId: "", trackEmail: "", trackState: null, profileName: null, profileSaved: false,
+    toastText: "", toastCta: "", toastRoute: null, cartPulse: "none", theme: null, vw: 1440
+  };
+
+  componentDidMount() {
+    try {
+      const raw = localStorage.getItem("nextshop-proto-v2");
+      if (raw) {
+        const d = JSON.parse(raw);
+        this.setState({
+          cart: d.cart || [], wish: d.wish || [], placed: d.placed || [],
+          signedIn: !!d.signedIn, firstName: d.firstName || "there", theme: d.theme || null,
+          route: d.route || { name: "home" }, ship: d.ship || this.state.ship
+        });
+      } else if (this.props.signedInStart) {
+        this.setState({ signedIn: true, firstName: "Priya", ship: Object.assign({}, DEMO_ADDRESS) });
+      }
+      const start = this.props.startRoute;
+      if (start && start !== "Home" && !raw) {
+        const map = { "All products": { name:"products" }, "Category": { name:"category", path:["electronics","audio"] },
+          "Product": { name:"pdp", id:"1" }, "Cart": { name:"cart" }, "Sign in": { name:"login" },
+          "Orders": { name:"orders" }, "Track order": { name:"track" } };
+        if (map[start]) this.setState({ route: map[start] });
+      }
+    } catch (e) {}
+    this._measure = () => {
+      const w = window.innerWidth;
+      const n = w < 900;
+      if (n !== this.state.narrow || w !== this.state.vw) {
+        this.setState(n !== this.state.narrow ? { narrow: n, vw: w, filterSheet: false } : { vw: w });
+      }
+    };
+    this._measure();
+    window.addEventListener("resize", this._measure);
+  }
+
+  componentWillUnmount() {
+    if (this._measure) window.removeEventListener("resize", this._measure);
+    clearTimeout(this._toast); clearTimeout(this._pulse);
+  }
+
+  persist(patch, then) {
+    this.setState(patch, () => {
+      const s = this.state;
+      try {
+        localStorage.setItem("nextshop-proto-v2", JSON.stringify({
+          cart: s.cart, wish: s.wish, placed: s.placed, signedIn: s.signedIn,
+          firstName: s.firstName, theme: s.theme, route: s.route, ship: s.ship
+        }));
+      } catch (e) {}
+      if (then) then();
+    });
+  }
+
+  go(route, keepFilters) {
+    const patch = { route, drawer: false, filterSheet: false, authErrorText: "",
+      shipErrorText: "", payErrorText: "", returnErrorText: "" };
+    if (!keepFilters) { patch.filters = Object.assign({}, EMPTY_FILTERS); patch.minDraft = ""; patch.maxDraft = ""; }
+    if (route.name === "pdp") { patch.qty = 1; patch.pdpTab = "overview"; patch.thumb = 0; }
+    this.persist(patch);
+    if (typeof window !== "undefined") window.scrollTo(0, 0);
+  }
+
+  setFilters(patch) {
+    this.persist({ filters: Object.assign({}, this.state.filters, patch, patch.page ? {} : { page: 1 }) });
+  }
+
+  flash(text, cta, route) {
+    this.setState({ toastText: text, toastCta: cta || "View cart", toastRoute: route || { name: "cart" }, cartPulse: "pop .4s ease-out" });
+    clearTimeout(this._toast); clearTimeout(this._pulse);
+    this._toast = setTimeout(() => this.setState({ toastText: "" }), 2800);
+    this._pulse = setTimeout(() => this.setState({ cartPulse: "none" }), 500);
+  }
+
+  addToCart(id, qty, colourName) {
+    const p = prod(id); if (!p) return;
+    const colour = colourName || (p.colours[0] && p.colours[0].name) || "";
+    const cart = this.state.cart.slice();
+    const at = cart.findIndex((l) => l.id === id && l.colour === colour);
+    if (at > -1) cart[at] = Object.assign({}, cart[at], { qty: cart[at].qty + qty });
+    else cart.push({ id, colour, qty });
+    this.persist({ cart });
+    this.flash(shortName(p) + " added to cart", "View cart", { name: "cart" });
+  }
+
+  toggleWish(id) {
+    const on = this.state.wish.includes(id);
+    this.persist({ wish: on ? this.state.wish.filter((x) => x !== id) : this.state.wish.concat([id]) });
+    this.flash(on ? "Removed from wishlist" : "Saved to wishlist", "View wishlist", { name: "wishlist" });
+  }
+
+  // Delivery is free on every order (checkout/shipping/page.tsx), so there is no shipping-cost row.
+  totals() {
+    const sub = this.state.cart.reduce((n, l) => { const p = prod(l.id); return n + (p ? p.price * l.qty : 0); }, 0);
+    const tax = sub * 0.08;
+    return { sub, tax, grand: sub + tax, cartOnly: sub + tax };
+  }
+
+  orders() { return this.state.placed.concat(SEED_ORDERS()); }
+
+  // lib/catalog-query.ts matchesQuery: every term must appear in name + brand + taxonomy labels.
+  searchText(p) {
+    const d = dept(p.path[0]);
+    const c = d && d.cats.find((x) => x.slug === p.path[1]);
+    const sb = c && (c.subs || []).find((x) => x.slug === p.path[2]);
+    return [p.name, p.brand, d && d.name, c && c.name, sb && sb.name].filter(Boolean).join(" ").toLowerCase();
+  }
+
+  matchesQuery(p, q) {
+    const text = this.searchText(p);
+    return q.toLowerCase().split(/s+/).filter(Boolean)
+      .every((term) => text.includes(term) || text.includes(term.replace(/s$/, "")));
+  }
+
+  searchMatches(q) {
+    const term = (q || "").trim();
+    if (!term) return [];
+    return PRODUCTS.filter((p) => this.matchesQuery(p, term));
+  }
+
+  // Base filters exclude "Type", so the type facet's counts can reflect the other active filters.
+  runQuery(scope) {
+    const fl = this.state.filters, q = this.state.searchQ;
+    const base = scope.filter((p) =>
+      (!q || this.matchesQuery(p, q)) &&
+      (fl.min === null || p.price >= fl.min) &&
+      (fl.max === null || p.price <= fl.max) &&
+      (!fl.rating || p.rating >= fl.rating) &&
+      (!fl.deals || p.compareAt !== undefined));
+    const filtered = fl.types.length ? base.filter((p) => fl.types.includes(p.path[2])) : base;
+    const comparators = {
+      relevance: () => 0,
+      "price-asc": (a, b) => a.price - b.price,
+      "price-desc": (a, b) => b.price - a.price,
+      rating: (a, b) => b.rating - a.rating || b.reviews - a.reviews,
+      newest: (a, b) => Number(b.id) - Number(a.id)
+    };
+    const sorted = fl.sort === "relevance" && q
+      ? filtered.slice().sort((a, b) =>
+          (b.name.toLowerCase().includes(q.toLowerCase()) ? 1 : 0) - (a.name.toLowerCase().includes(q.toLowerCase()) ? 1 : 0))
+      : filtered.slice().sort(comparators[fl.sort]);
+    const pageCount = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+    const page = Math.min(fl.page, pageCount);
+    return { total: sorted.length, page, pageCount, base,
+      items: sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) };
+  }
+
+  card(p) {
+    return { id: p.id, name: p.name, brand: p.brand, stars: stars(p.rating),
+      reviews: fmtCount(p.reviews), priceText: money(p.price), wasText: p.compareAt ? money(p.compareAt) : "",
+      open: () => this.go({ name: "pdp", id: p.id }), add: () => this.addToCart(p.id, 1, null),
+      remove: () => this.toggleWish(p.id) };
+  }
+
+  cartLines() {
+    const s = this.state;
+    return s.cart.map((l, i) => {
+      const p = prod(l.id) || { name: "", price: 0, brand: "" };
+      return { name: p.name, shortName: shortName(p), qty: l.qty,
+        meta: [l.colour, money(p.price) + " each"].filter(Boolean).join(" · "),
+        summaryMeta: [l.colour, "Qty " + l.qty].filter(Boolean).join(" · "),
+        lineTotalText: money(p.price * l.qty),
+        open: () => this.go({ name: "pdp", id: l.id }),
+        inc: () => { const c = s.cart.slice(); c[i] = Object.assign({}, c[i], { qty: c[i].qty + 1 }); this.persist({ cart: c }); },
+        dec: () => { const c = s.cart.slice(); if (c[i].qty <= 1) c.splice(i, 1); else c[i] = Object.assign({}, c[i], { qty: c[i].qty - 1 }); this.persist({ cart: c }); },
+        incInk: l.qty >= 10 ? "var(--faint)" : "var(--muted)",
+        remove: () => { const c = s.cart.slice(); c.splice(i, 1); this.persist({ cart: c }); },
+        save: () => { const c = s.cart.slice(); c.splice(i, 1);
+          this.persist({ cart: c, wish: s.wish.includes(l.id) ? s.wish : s.wish.concat([l.id]) });
+          this.flash("Moved to wishlist", "View wishlist", { name: "wishlist" }); } };
+    });
+  }
+
+  progressFor(status, labels) {
+    const reached = { processing: 1, "in-transit": 2, delivered: 3 }[status] || 1;
+    return labels.map((name, i) => ({ name,
+      bar: i < reached ? "var(--ink)" : "var(--line-2)",
+      ink: i < reached ? "var(--ink)" : "var(--subtle)",
+      weight: i < reached ? "500" : "400" }));
+  }
+
+  renderVals() {
+    const s = this.state, r = s.route;
+    const theme = s.theme || ((this.props.theme ?? "Light") === "Dark" ? "dark" : "light");
+    const n = {
+      home: r.name === "home", products: r.name === "products", category: r.name === "category",
+      search: r.name === "search", pdp: r.name === "pdp", cart: r.name === "cart",
+      login: r.name === "login", register: r.name === "register", forgot: r.name === "forgot",
+      shipping: r.name === "shipping", payment: r.name === "payment", review: r.name === "review",
+      order: r.name === "order", account: r.name === "account", orders: r.name === "orders",
+      orderDetail: r.name === "orderDetail", returns: r.name === "returns", returnNew: r.name === "returnNew",
+      wishlist: r.name === "wishlist", addresses: r.name === "addresses", profile: r.name === "profile",
+      track: r.name === "track", notFound: r.name === "notFound"
+    };
+    const inCheckout = n.shipping || n.payment || n.review;
+    const inAuth = n.login || n.register || n.forgot;
+    const inAccount = n.account || n.orders || n.orderDetail || n.returns || n.returnNew || n.wishlist || n.addresses || n.profile;
+    const resolved = n.category ? resolvePath(r.path || []) : undefined;
+    const searchLanding = n.search && !s.searchQ;
+    const isCatalog = n.products || (n.category && !!resolved) || (n.search && !!s.searchQ);
+    const scope = n.products ? PRODUCTS : n.category && resolved ? under(r.path) : n.search ? PRODUCTS : [];
+    const res = isCatalog ? this.runQuery(scope) : { total: 0, page: 1, pageCount: 1, items: [] };
+    const p = n.pdp ? prod(r.id) : null;
+    const ctx = { s, r, n, theme, inCheckout, inAuth, inAccount, resolved, isCatalog, searchLanding, res, p,
+      checkoutStep: (n.login || n.register) ? checkoutStepFor(r.next, s.ship, s.card, s.pay) : 0,
+      t: this.totals(), narrow: s.narrow, wide: !s.narrow, orders: this.orders() };
+    return Object.assign({}, this.chromeVals(ctx), this.catalogVals(ctx), this.detailVals(ctx), this.accountVals(ctx));
+  }
+
+  chromeVals(c) {
+    const s = c.s, n = c.n, r = c.r, t = c.t;
+    const cartCount = s.cart.reduce((a, l) => a + l.qty, 0);
+    const crumbs = [];
+    const push = (name, route) => crumbs.push({ name, sep: "/",
+      ink: route ? "var(--muted)" : "var(--ink)", cursor: route ? "pointer" : "default",
+      hover: route ? "color:var(--ink);text-decoration:underline" : "",
+      open: route ? () => this.go(route) : () => {} });
+    if (!n.home && !c.inCheckout && !c.inAuth && !n.order) {
+      push("Home", { name: "home" });
+      if (n.products) push(s.filters.deals ? "Today's deals" : "All products", null);
+      if (n.search) push("Search", null);
+      if (n.category && c.resolved) c.resolved.trail.forEach((tr, i) =>
+        push(tr.label, i === c.resolved.trail.length - 1 ? null : { name: "category", path: tr.path }));
+      if (n.pdp && c.p) {
+        const tr = resolvePath(c.p.path);
+        if (tr) tr.trail.forEach((x) => push(x.label, { name: "category", path: x.path }));
+        push(shortName(c.p), null);
+      }
+      if (n.cart) push("Cart", null);
+      if (n.track) push("Track order", null);
+      if (c.inAccount) {
+        push("My account", n.account ? null : { name: "account" });
+        if (n.orders) push("Orders", null);
+        if (n.orderDetail) { push("Orders", { name: "orders" }); push("Order " + r.id, null); }
+        if (n.returns) push("Returns", null);
+        if (n.returnNew) { push("Returns", { name: "returns" }); push("Start a return", null); }
+        if (n.wishlist) push("Wishlist", null);
+        if (n.addresses) push("Addresses", null);
+        if (n.profile) push("Profile & security", null);
+      }
+      if (n.notFound) push("Not found", null);
+      if (crumbs.length) crumbs[crumbs.length - 1].sep = "";
+    }
+    const stepIdx = n.shipping ? 0 : n.payment ? 1 : n.review ? 2 : -1;
+    const sun = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" style="width:19px;height:19px"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>';
+    const moon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" style="width:19px;height:19px"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"></path></svg>';
+    const tab = (on) => ({ ink: on ? "var(--ink)" : "var(--subtle)", weight: on ? "600" : "400" });
+    const tHome = tab(n.home), tBrowse = tab(n.products || n.category), tSearch = tab(n.search),
+      tSaved = tab(n.wishlist), tCart = tab(n.cart);
+    return {
+      theme: c.theme, narrow: c.narrow, wide: c.wide,
+      themeLabel: c.theme === "dark" ? "Switch to light theme" : "Switch to dark theme",
+      themePressed: c.theme === "dark" ? "true" : "false",
+      trackTracks: s.vw < 768 ? "minmax(0,1fr)" : "minmax(0,480px) minmax(0,320px)",
+      trackGap: s.vw < 768 ? "40px" : "64px",
+      themeIcon: React.createElement("span", { dangerouslySetInnerHTML: { __html: c.theme === "dark" ? sun : moon } }),
+      toggleTheme: () => this.persist({ theme: c.theme === "dark" ? "light" : "dark" }),
+      showUtility: c.wide && !c.inCheckout && !c.inAuth,
+      showHeader: !c.inCheckout && !c.inAuth,
+      showDeptRow: c.wide && !c.inCheckout && !c.inAuth,
+      showAuthBar: c.inAuth,
+      showAuthHeaderLink: n.login,
+      showStepMeter: c.inCheckout,
+      showFooter: !c.inCheckout && !c.inAuth && !n.cart,
+      showMiniFooter: c.inCheckout || c.inAuth || n.cart,
+      logoBasis: c.narrow ? "100%" : "auto",
+      hdrWrap: c.narrow ? "wrap" : "nowrap",
+      pagePad: c.narrow ? "16px" : "32px",
+      gridCols: s.vw < 640 ? 2 : s.vw < 1024 ? 3 : 4,
+      tileCols: s.vw < 640 ? 2 : s.vw < 1024 ? 3 : 6,
+      heroMinHeight: c.narrow ? "220px" : "340px",
+      heroPad: c.narrow ? "24px" : "40px",
+      heroSize: c.narrow ? "32px" : "52px",
+      gridGapX: s.vw < 1024 ? "16px" : "22px",
+      gridGapY: s.vw < 1024 ? "28px" : "22px",
+      footerTracks: c.narrow ? "repeat(2,minmax(0,1fr))" : "1.4fr repeat(4,1fr)",
+      hdrGap: s.vw < 1120 ? "14px" : "24px",
+      showDeptLabel: s.vw >= 1120,
+      showCartSubtotal: s.vw >= 1120,
+      q: n.search ? s.searchQ : s.q,
+      setQ: (e) => this.setState({ q: e.target.value, searchQ: n.search ? e.target.value : s.searchQ }),
+      searchMaxWidth: c.narrow ? "none" : "620px",
+      pdpTracks: s.vw < 768 ? "minmax(0,1fr)" : s.vw < 1024 ? "minmax(0,1fr) 340px" : "88px minmax(0,1fr) 400px",
+      pdpGap: s.vw < 1024 ? "24px" : "26px",
+      showThumbRail: s.vw >= 1024,
+      pdpNameSize: s.vw < 768 ? "22px" : "26px",
+      searchBtnPad: c.narrow ? "16px" : "20px",
+      submitSearch: (e) => { e.preventDefault(); this.setState({ searchQ: s.q }, () => this.go({ name: "search" })); },
+      cartCount, cartPulse: s.cartPulse, cartSubtotalText: money(t.sub),
+      acctGreeting: s.signedIn ? "Hello, " + s.firstName : "Hello",
+      acctLabel: s.signedIn ? "Account" : "Sign in",
+      wishCount: s.wish.length,
+      goHome: () => this.go({ name: "home" }),
+      goProducts: () => this.go({ name: "products" }),
+      goDeals: () => this.setState({ filters: Object.assign({}, EMPTY_FILTERS, { deals: true }) }, () => this.go({ name: "products" }, true)),
+      goSearch: () => this.go({ name: "search" }),
+      goCart: () => this.go({ name: "cart" }),
+      goTrack: () => this.go({ name: "track" }),
+      goLogin: () => this.go({ name: "login" }),
+      goRegister: () => this.go({ name: "register" }),
+      goForgot: () => this.go({ name: "forgot" }),
+      goReturns: () => this.go({ name: "returns" }),
+      goReturnNew: () => this.go({ name: "returnNew" }),
+      goAccount: () => this.go(s.signedIn ? { name: "account" } : { name: "login", next: { name: "account" } }),
+      goWishlist: () => this.go(s.signedIn ? { name: "wishlist" } : { name: "login", next: { name: "wishlist" } }),
+      openDrawer: () => this.setState({ drawer: true }),
+      closeDrawer: () => this.setState({ drawer: false }),
+      drawerOpen: s.drawer,
+      drawerDepts: DEPTS.map((d) => ({ name: d.name, pressed: d.slug === s.drawerDept ? "true" : "false",
+        bg: d.slug === s.drawerDept ? "var(--card)" : "transparent",
+        mark: d.slug === s.drawerDept ? "var(--ink)" : "transparent",
+        ink: d.slug === s.drawerDept ? "var(--ink)" : "var(--muted)",
+        weight: d.slug === s.drawerDept ? "600" : "400",
+        hover: () => this.setState({ drawerDept: d.slug }) })),
+      drawerDeptName: dept(s.drawerDept).name.toUpperCase(),
+      drawerShopAll: () => this.go({ name: "category", path: [s.drawerDept] }),
+      drawerCats: dept(s.drawerDept).cats.map((x) => ({ name: x.name,
+        open: () => this.go({ name: "category", path: [s.drawerDept, x.slug] }) })),
+      deptRow: DEPTS.filter((d) => d.featured).map((d) => ({ name: d.name,
+        deco: (n.category && c.r.path && c.r.path[0] === d.slug) || (n.pdp && c.p && c.p.path[0] === d.slug) ? "underline" : "none",
+        open: () => this.go({ name: "category", path: [d.slug] }) })),
+      deptTiles: DEPTS.map((d) => ({ name: d.name,
+        open: () => this.go({ name: "category", path: [d.slug] }) })),
+      homeDeals: DEALS.slice(0, 4).map((x) => this.card(x)),
+      homePopular: POPULAR.map((x) => this.card(x)),
+      seeAllDeals: () => this.setState({ filters: Object.assign({}, EMPTY_FILTERS, { deals: true }) }, () => this.go({ name: "products" }, true)),
+      seeTopRated: () => this.setState({ filters: Object.assign({}, EMPTY_FILTERS, { sort: "rating" }) }, () => this.go({ name: "products" }, true)),
+      newArrivals: () => this.setState({ filters: Object.assign({}, EMPTY_FILTERS, { sort: "newest" }) }, () => this.go({ name: "products" }, true)),
+      showCrumbs: crumbs.length > 0, crumbs,
+      steps: [["Shipping", "shipping"], ["Payment", "payment"], ["Review", "review"]].map(([name, key], i) => ({
+        name, mark: i < stepIdx ? "✓" : String(i + 1), connector: i > 0,
+        ink: i < stepIdx ? "var(--muted)" : i === stepIdx ? "var(--ink)" : "var(--subtle)",
+        weight: i === stepIdx ? "600" : "400", cursor: i < stepIdx ? "pointer" : "default",
+        dotBg: i <= stepIdx ? "var(--ink)" : "transparent",
+        dotBorder: i <= stepIdx ? "var(--ink)" : "var(--line-4)",
+        dotInk: i <= stepIdx ? "var(--on-ink)" : "var(--subtle)",
+        open: () => { if (i < stepIdx) this.go({ name: key }, true); } })),
+      showTabBar: c.narrow && !c.inCheckout && !c.inAuth && !n.pdp,
+      showBuyBar: c.narrow && n.pdp,
+      padBottom: "40px",
+      showBarSpacer: c.narrow && !c.inCheckout && !c.inAuth,
+      toastBottom: c.narrow ? (n.pdp ? "94px" : "86px") : "28px",
+      tabHomeInk: tHome.ink, tabHomeWeight: tHome.weight, tabHomeLabel: "Home",
+      tabBrowseInk: tBrowse.ink, tabBrowseWeight: tBrowse.weight, tabBrowseLabel: "Browse",
+      tabSearchInk: tSearch.ink, tabSearchWeight: tSearch.weight, tabSearchLabel: "Search",
+      tabSavedInk: tSaved.ink, tabSavedWeight: tSaved.weight, tabSavedLabel: "Saved",
+      tabCartInk: tCart.ink, tabCartWeight: tCart.weight, tabCartLabel: "Cart · " + cartCount,
+      toast: !!s.toastText, toastText: s.toastText, toastCta: s.toastCta,
+      toastAction: () => this.go(s.toastRoute || { name: "cart" }),
+      footerCols: [
+        { title: "Shop", links: [
+          { name: "All departments", open: () => this.setState({ drawer: true }) },
+          { name: "All products", open: () => this.go({ name: "products" }) },
+          { name: "Today's deals", open: () => this.setState({ filters: Object.assign({}, EMPTY_FILTERS, { deals: true }) }, () => this.go({ name: "products" }, true)) },
+          { name: "New arrivals", open: () => this.setState({ filters: Object.assign({}, EMPTY_FILTERS, { sort: "newest" }) }, () => this.go({ name: "products" }, true)) } ] },
+        { title: "Orders", links: [
+          { name: "Track an order", open: () => this.go({ name: "track" }) },
+          { name: "Your orders", open: () => this.go(s.signedIn ? { name: "orders" } : { name: "login", next: { name: "orders" } }) },
+          { name: "Returns & refunds", open: () => this.go(s.signedIn ? { name: "returns" } : { name: "login", next: { name: "returns" } }) },
+          { name: "Delivery information" } ] },
+        { title: "Help", links: [
+          { name: "Help centre" }, { name: "Contact us" }, { name: "Payment methods" }, { name: "Report a problem" } ] },
+        { title: "Company", links: [
+          { name: "About NextShop" }, { name: "Sell with us" }, { name: "Careers" }, { name: "Press" } ] }
+      ].map((col) => ({ title: col.title,
+        links: col.links.map((lk) => ({ name: lk.name, linked: !!lk.open, plain: !lk.open, open: lk.open || (() => {}) })) })),
+
+    };
+  }
+
+  catalogVals(c) {
+    const s = c.s, n = c.n, fl = s.filters, res = c.res, rv = c.resolved;
+    const typeSource = rv && rv.cat && rv.cat.subs && !rv.sub ? rv.cat.subs : [];
+    const chips = [];
+    fl.types.forEach((tp) => {
+      const hit = typeSource.find((x) => x.slug === tp);
+      chips.push({ name: hit ? hit.name : tp, clear: () => this.setFilters({ types: fl.types.filter((x) => x !== tp) }) });
+    });
+    if (fl.min !== null || fl.max !== null) {
+      const label = fl.min !== null && fl.max !== null ? money(fl.min) + " – " + money(fl.max)
+        : fl.min !== null ? "From " + money(fl.min) : "Up to " + money(fl.max);
+      chips.push({ name: label, clear: () => { this.setState({ minDraft: "", maxDraft: "" }); this.setFilters({ min: null, max: null }); } });
+    }
+    if (fl.rating) chips.push({ name: fl.rating + " stars & up", clear: () => this.setFilters({ rating: null }) });
+    if (fl.deals) chips.push({ name: "Deals", clear: () => this.setFilters({ deals: false }) });
+
+    const refine = n.search && s.searchQ
+      ? DEPTS.map((d) => ({ name: d.name, count: this.searchMatches(s.searchQ).filter((p) => p.path[0] === d.slug).length, slug: d.slug }))
+          .filter((x) => x.count > 0)
+      : [];
+    const showDeptList = n.products || (n.search && !!s.searchQ);
+    const deptListItems = (n.search && refine.length ? refine : DEPTS.map((d) => ({ name: d.name, count: under([d.slug]).length, slug: d.slug })));
+
+    const title = n.products ? (fl.deals ? "Today's deals" : "All products")
+      : n.search ? "Results for \u201C" + s.searchQ + "\u201D"
+      : rv ? (rv.sub ? rv.sub.name : rv.cat ? rv.cat.name : rv.dept.name) : "";
+
+    const filterCount = fl.types.length + (fl.min !== null ? 1 : 0) + (fl.max !== null ? 1 : 0) + (fl.rating ? 1 : 0);
+
+    return {
+      isCatalog: c.isCatalog, isHome: n.home, isSearchLanding: c.searchLanding,
+      showRail: c.isCatalog && (c.wide || s.filterSheet),
+      filterSheet: c.narrow && s.filterSheet,
+      railW: (c.narrow && s.filterSheet) ? "100%" : "248px",
+      railBorder: (c.narrow && s.filterSheet) ? "0" : "1px solid var(--line-1)",
+      railPos: (c.narrow && s.filterSheet) ? "fixed" : "static",
+      railInset: (c.narrow && s.filterSheet) ? "0" : "auto",
+      railZ: (c.narrow && s.filterSheet) ? "70" : "auto",
+      railOverflow: (c.narrow && s.filterSheet) ? "auto" : "visible",
+      openFilters: () => this.setState({ filterSheet: true }),
+      closeFilters: () => this.setState({ filterSheet: false }),
+      filterCountText: filterCount ? " · " + filterCount : "",
+      showCategoryNav: n.category && !!rv,
+      railDeptName: rv ? rv.dept.name : "",
+      railDeptOpen: () => rv && this.go({ name: "category", path: [rv.dept.slug] }),
+      railCats: rv ? rv.dept.cats.map((x) => {
+        const active = rv.cat && x.slug === rv.cat.slug;
+        return { name: x.name, count: fmtCount(under([rv.dept.slug, x.slug]).length),
+          weight: active ? "600" : "400", ink: active ? "var(--ink)" : "var(--muted)",
+          open: () => this.go({ name: "category", path: [rv.dept.slug, x.slug] }),
+          showSubs: !!(active && x.subs),
+          subs: (x.subs || []).map((sb) => ({ name: sb.name,
+            count: fmtCount(under([rv.dept.slug, x.slug, sb.slug]).length),
+            weight: rv.sub && rv.sub.slug === sb.slug ? "600" : "400",
+            ink: rv.sub && rv.sub.slug === sb.slug ? "var(--ink)" : "var(--muted)",
+            open: () => this.go({ name: "category", path: [rv.dept.slug, x.slug, sb.slug] }) })) };
+      }) : [],
+      showDeptList,
+      deptListTitle: n.search && refine.length ? "REFINE WITHIN" : n.search ? "BROWSE DEPARTMENTS" : "DEPARTMENTS",
+      deptList: showDeptList ? deptListItems.map((x) => ({ name: x.name, count: fmtCount(x.count),
+        open: () => this.go({ name: "category", path: [x.slug] }) })) : [],
+      showTypeFacet: typeSource.length > 0,
+      typeFacets: typeSource.map((x) => {
+        const on = fl.types.includes(x.slug);
+        return { name: x.name, count: fmtCount((res.base || []).filter((p) => p.path[2] === x.slug).length),
+          mark: on ? "✓" : "", ink: on ? "var(--ink)" : "var(--muted)",
+          boxBorder: on ? "var(--ink)" : "var(--line-4)", boxBg: on ? "var(--ink)" : "transparent",
+          toggle: () => this.setFilters({ types: on ? fl.types.filter((y) => y !== x.slug) : fl.types.concat([x.slug]) }) };
+      }),
+      minDraft: s.minDraft, maxDraft: s.maxDraft,
+      setMinDraft: (e) => this.setState({ minDraft: e.target.value }),
+      setMaxDraft: (e) => this.setState({ maxDraft: e.target.value }),
+      applyPrice: (e) => { e.preventDefault();
+        const toNum = (v) => { const x = parseFloat(v); return Number.isFinite(x) ? x : null; };
+        this.setFilters({ min: toNum(s.minDraft), max: toNum(s.maxDraft) }); },
+      ratingFacets: [["4", "4 stars & up", 4], ["3", "3 stars & up", 3], ["", "Any rating", null]].map(([, label, val]) => {
+        const on = (fl.rating ?? null) === val;
+        return { name: label, dot: on ? "5px solid var(--ink)" : "1.5px solid var(--line-4)",
+          ink: on ? "var(--ink)" : "var(--muted)", pick: () => this.setFilters({ rating: val }) };
+      }),
+      catalogTitle: title,
+      resultCountText: fmtCount(res.total) + (res.total === 1 ? " product" : " products"),
+      sort: fl.sort,
+      sortOptions: Object.keys(SORTS).map((k) => ({ value: k, label: SORTS[k] })),
+      setSort: (e) => this.setFilters({ sort: e.target.value }),
+      chips, hasChips: chips.length > 0,
+      clearAll: () => { this.setState({ minDraft: "", maxDraft: "" });
+        this.setFilters({ types: [], min: null, max: null, rating: null, deals: false }); },
+      gridItems: res.items.map((x) => this.card(x)),
+      resultsEmpty: c.isCatalog && res.total === 0,
+      emptyTitle: n.search ? "Nothing matched \u201C" + s.searchQ + "\u201D." : "No products match these filters.",
+      emptyBody: n.search
+        ? "Check the spelling, try a more general term, or browse a department — the rail stays put so browsing is always the fallback for a failed query."
+        : "Loosen the price range or clear a facet. Browsing is always available: every department is one click away.",
+      showPagination: res.pageCount > 1,
+      pages: pageList(res.page, res.pageCount).map((entry) => entry === "gap"
+        ? { label: "…", current: "false", border: "0", bg: "transparent", ink: "var(--faint)", weight: "400", cursor: "default", open: () => {} }
+        : { label: String(entry), current: entry === res.page ? "page" : "false",
+            border: entry === res.page ? "0" : "1px solid var(--line-3)",
+            bg: entry === res.page ? "var(--ink)" : "var(--card)",
+            ink: entry === res.page ? "var(--on-ink)" : "var(--ink)",
+            weight: entry === res.page ? "600" : "400", cursor: "pointer",
+            open: () => { this.setFilters({ page: entry }); if (typeof window !== "undefined") window.scrollTo(0, 0); } }),
+      prevPage: () => { if (res.page > 1) { this.setFilters({ page: res.page - 1 }); window.scrollTo(0, 0); } },
+      nextPage: () => { if (res.page < res.pageCount) { this.setFilters({ page: res.page + 1 }); window.scrollTo(0, 0); } },
+      prevInk: res.page > 1 ? "var(--ink)" : "var(--faint)",
+      prevCursor: res.page > 1 ? "pointer" : "default",
+      nextInk: res.page < res.pageCount ? "var(--ink)" : "var(--faint)",
+      nextCursor: res.page < res.pageCount ? "pointer" : "default"
+    };
+  }
+
+  detailVals(c) {
+    const s = c.s, n = c.n, p = c.p, t = c.t, r = c.r;
+    const colourName = p ? (s.pdpColour[p.id] || (p.colours[0] && p.colours[0].name) || "") : "";
+    const rv = p ? resolvePath(p.path) : null;
+    const saved = p ? s.wish.includes(p.id) : false;
+    const lines = this.cartLines();
+    const specs = p ? [
+      { k: "Brand", v: p.brand, mono: false },
+      { k: "Category", v: rv ? rv.trail.map((x) => x.label).join(" / ") : "", mono: false }
+    ].concat(p.colours.length ? [{ k: "Colours", v: p.colours.map((x) => x.name).join(", "), mono: false }] : [])
+      .concat([{ k: "Item number", v: "NS-" + p.id.padStart(5, "0"), mono: true }])
+      .map((x) => ({ k: x.k, v: x.v, font: x.mono ? "'Geist Mono',monospace" : "inherit" })) : [];
+    const trailLabels = rv ? rv.trail.map((x) => x.label) : [];
+    const tabBody = {
+      overview: p ? p.name + " from " + p.brand + ". Part of our " + trailLabels.join(" › ") + " range, rated " +
+        p.rating + " out of 5 by " + fmtCount(p.reviews) + " shoppers. Every order ships free and can be returned within 30 days." : "",
+      specifications: "", reviews: "",
+      shipping: "Free standard delivery on every order, usually within 5–7 days. Changed your mind? Returns are free within 30 days — start one from Your orders."
+    };
+    return {
+      isPdp: n.pdp, isCart: n.cart, isLogin: n.login, isRegister: n.register, isForgot: n.forgot,
+      isShipping: n.shipping, isPayment: n.payment, isReview: n.review, isOrder: n.order,
+      pdpBrand: p ? p.brand : "", pdpName: p ? p.name : "",
+      pdpStars: p ? stars(p.rating) : "", pdpRating: p ? p.rating : "",
+      pdpReviews: p ? fmtCount(p.reviews) : "",
+      pdpPriceText: p ? money(p.price) : "", pdpWasText: p && p.compareAt ? money(p.compareAt) : "",
+      pdpSaveText: p && p.compareAt ? "SAVE " + discountPercent(p) + "%" : "",
+      pdpEta: fmtWeekdayDate(addDays(7)),
+      pdpHasColours: !!(p && p.colours.length > 1),
+      pdpColourName: colourName,
+      pdpColours: p ? p.colours.map((x) => ({ name: x.name, hex: x.hex,
+        ring: x.name === colourName ? "2px solid var(--ink)" : "none",
+        pick: () => this.setState({ pdpColour: Object.assign({}, s.pdpColour, { [p.id]: x.name }) }) })) : [],
+      pdpThumbs: [0, 1, 2, 3].map((i) => ({ label: "View " + (i + 1),
+        border: i === s.thumb ? "1.5px solid var(--ink)" : "1px solid var(--line-2)",
+        pick: () => this.setState({ thumb: i }) })),
+      qty: s.qty,
+      incQty: () => this.setState({ qty: Math.min(10, s.qty + 1) }),
+      decQty: () => this.setState({ qty: Math.max(1, s.qty - 1) }),
+      incInk: s.qty >= 10 ? "var(--faint)" : "var(--muted)",
+      decInk: s.qty <= 1 ? "var(--faint)" : "var(--muted)",
+      addPdp: () => { this.addToCart(p.id, s.qty, colourName); this.setState({ qty: 1 }); },
+      toggleWish: () => this.toggleWish(p.id),
+      wishBtnLabel: saved ? "Saved to wishlist ✓" : "Save to wishlist",
+      wishPressed: saved ? "true" : "false", heartFill: saved ? "currentColor" : "none",
+      pdpTabs: [["overview", "Overview"], ["specifications", "Specifications"],
+        ["reviews", p ? "Reviews · " + fmtCount(p.reviews) : "Reviews"], ["shipping", "Shipping & returns"]]
+        .map(([k, label]) => ({ name: label, selected: s.pdpTab === k ? "true" : "false",
+          mark: s.pdpTab === k ? "var(--ink)" : "transparent",
+          ink: s.pdpTab === k ? "var(--ink)" : "var(--muted)",
+          weight: s.pdpTab === k ? "600" : "400",
+          pick: () => this.setState({ pdpTab: k }) })),
+      pdpTabBody: tabBody[s.pdpTab],
+      pdpSpecsOpen: s.pdpTab === "specifications", pdpSpecs: specs,
+      pdpProseOpen: s.pdpTab === "overview" || s.pdpTab === "shipping",
+      pdpReviewsOpen: s.pdpTab === "reviews",
+      pdpRatingBig: p ? p.rating.toFixed(1) : "",
+      pdpReviewsLine: p ? "Based on " + fmtCount(p.reviews) + " reviews from verified buyers." : "",
+      openReviews: () => this.setState({ pdpTab: "reviews" }),
+      cartLines: lines, cartEmpty: n.cart && s.cart.length === 0, cartFilled: s.cart.length > 0,
+      cartTracks: s.vw < 1024 ? "minmax(0,1fr)" : "minmax(0,1fr) 400px",
+      checkoutTracks: s.vw < 1024 ? "minmax(0,1fr)" : "minmax(0,1fr) 400px",
+      fieldTracks: s.vw < 640 ? "minmax(0,1fr)" : "repeat(2,minmax(0,1fr))",
+      addressCols: s.vw < 640 ? 1 : s.vw < 1280 ? 2 : 3,
+      confirmSize: c.narrow ? "28px" : "34px",
+      cartThumb: c.narrow ? "80px" : "96px",
+      cartCountLabel: (() => { const q = s.cart.reduce((a, l) => a + l.qty, 0); return q + (q === 1 ? " item" : " items"); })(),
+      showGateNote: !s.signedIn,
+      subtotalText: money(t.sub), taxText: money(n.cart ? t.sub * 0.08 : t.tax),
+      totalText: money(t.cartOnly), shipCostText: t.shipCost ? money(t.shipCost) : "Free",
+      grandTotalText: money(t.grand),
+      checkoutCta: s.signedIn ? "Proceed to checkout" : "Sign in to check out",
+      gateNote: s.signedIn
+        ? "Next: shipping, payment, then a review step before anything is charged."
+        : "Checkout requires an account — you'll come straight back to shipping.",
+      goCheckout: () => this.go(s.signedIn ? { name: "shipping" } : { name: "login", next: { name: "shipping" } }),
+      loginHeadline: c.checkoutStep ? "Sign in to check out" : "Sign in to NextShop",
+      loginBlurb: c.checkoutStep
+        ? "Checkout requires an account so orders, addresses, and returns stay attached to a person. Google sign-in makes that one tap instead of a form."
+        : "Your orders, addresses, and returns, all in one place. With Google, signing in is one tap instead of a form.",
+      loginContext: c.checkoutStep ? "Returning to checkout · step " + c.checkoutStep + " of 3" : "Welcome back.",
+      email: s.email, pw: s.pw, regName: s.regName,
+      setEmail: (e) => this.setState({ email: e.target.value }),
+      setPw: (e) => this.setState({ pw: e.target.value }),
+      setRegName: (e) => this.setState({ regName: e.target.value }),
+      authError: !!s.authErrorText, authErrorText: s.authErrorText,
+      googleSignIn: () => {
+        this.persist({ signedIn: true, firstName: "Priya", authErrorText: "",
+          email: s.email || "priya@example.com",
+          ship: s.ship.name ? s.ship : Object.assign({}, DEMO_ADDRESS) });
+        this.flash("Signed in with Google", "View account", { name: "account" });
+        this.go(r.next || { name: "account" });
+      },
+      emailSignIn: (e) => { e.preventDefault();
+        if (!s.email.includes("@") || s.pw.length < 4) {
+          this.setState({ authErrorText: "Enter an email address and a password of at least 4 characters. Any values work in this prototype." });
+          return;
+        }
+        const nm = s.email.split("@")[0];
+        this.persist({ signedIn: true, firstName: nm.charAt(0).toUpperCase() + nm.slice(1), authErrorText: "",
+          ship: s.ship.name ? s.ship : Object.assign({}, DEMO_ADDRESS) });
+        this.go(r.next || { name: "account" });
+      },
+      doRegister: (e) => { e.preventDefault();
+        if (!s.regName.trim() || !s.email.includes("@") || s.pw.length < 8) {
+          this.setState({ authErrorText: "Enter your name, a valid email and a password of at least 8 characters." });
+          return;
+        }
+        this.persist({ signedIn: true, firstName: s.regName.trim().split(" ")[0], authErrorText: "" });
+        this.go(r.next || { name: "account" });
+      },
+      resetSent: s.resetSent, resetPending: !s.resetSent,
+      sendReset: (e) => { e.preventDefault(); this.setState({ resetSent: true }); },
+      shipFields: [
+        { key: "name", label: "Full name", wide: true },
+        { key: "line1", label: "Address", wide: true },
+        { key: "city", label: "City", wide: false },
+        { key: "postcode", label: "Postcode", wide: false },
+        { key: "phone", label: "Phone", wide: false }
+      ].map((fd) => ({ label: fd.label, value: s.ship[fd.key], span: fd.wide ? "1/-1" : "auto",
+        set: (e) => this.setState({ ship: Object.assign({}, s.ship, { [fd.key]: e.target.value }) }) })),
+      shipError: !!s.shipErrorText, shipErrorText: s.shipErrorText,
+      shipSummary: s.ship.name ? s.ship.name + " · " + formatAddress(s.ship) : "No address yet",
+      toShipping: () => this.go({ name: "shipping" }, true),
+      toPayment: () => {
+        const sh = s.ship;
+        if (!sh.name || !sh.line1 || !sh.city || !sh.postcode || !sh.phone) {
+          this.setState({ shipErrorText: "Every field is required before payment." }); return;
+        }
+        this.go({ name: "payment" }, true);
+      },
+      submitShipping: (e) => { e.preventDefault();
+        const sh = s.ship;
+        if (!sh.name || !sh.line1 || !sh.city || !sh.postcode || !sh.phone) {
+          this.setState({ shipErrorText: "Every field is required before payment." }); return;
+        }
+        this.go({ name: "payment" }, true);
+      },
+      pay: s.pay, payIsCard: s.pay === "card",
+      payOptions: [["card", "Card", "Visa · Mastercard · Amex · RuPay"], ["upi", "UPI", ""],
+        ["netbanking", "Net banking", ""]].map(([k, name, note]) => ({
+        name, note, showCardFields: k === "card" && s.pay === "card",
+        border: s.pay === k ? "1.5px solid var(--ink)" : "1px solid var(--line-2)",
+        dot: s.pay === k ? "5px solid var(--ink)" : "1.5px solid var(--line-4)",
+        ink: s.pay === k ? "var(--ink)" : "var(--muted)",
+        weight: s.pay === k ? "500" : "400",
+        pick: () => this.setState({ pay: k }) })),
+      cardNo: s.card.no, cardExp: s.card.exp, cardCvc: s.card.cvc,
+      setCardNo: (e) => this.setState({ card: Object.assign({}, s.card, { no: e.target.value }) }),
+      setCardExp: (e) => this.setState({ card: Object.assign({}, s.card, { exp: e.target.value }) }),
+      setCardCvc: (e) => this.setState({ card: Object.assign({}, s.card, { cvc: e.target.value }) }),
+      payError: !!s.payErrorText, payErrorText: s.payErrorText,
+      paySummary: paymentSummary(s.pay, s.card.no ? s.card.no.replace(/\D/g, "").slice(-4) : ""),
+      toReview: () => {
+        if (s.pay === "card") {
+          const digits = s.card.no.replace(/\D/g, "");
+          if (digits.length < 12 || !s.card.exp || s.card.cvc.length < 3) {
+            this.setState({ payErrorText: "Enter a card number, expiry and CVC. Any values work — try 4242 4242 4242 4242." }); return;
+          }
+        }
+        this.go({ name: "review" }, true);
+      },
+      submitPayment: (e) => { e.preventDefault();
+        if (s.pay === "card") {
+          const digits = s.card.no.replace(/\D/g, "");
+          if (digits.length < 12 || !s.card.exp || s.card.cvc.length < 3) {
+            this.setState({ payErrorText: "Enter a card number, expiry and CVC. Any values work — try 4242 4242 4242 4242." }); return;
+          }
+        }
+        this.go({ name: "review" }, true);
+      },
+      reviewFacts: [
+        { k: "Ship to", v: s.ship.name ? s.ship.name + " · " + formatAddress(s.ship) : "No address yet",
+          border: "1px solid var(--line-1)", canEdit: true, edit: () => this.go({ name: "shipping" }, true) },
+        { k: "Payment", v: paymentSummary(s.pay, s.card.no ? s.card.no.replace(/\D/g, "").slice(-4) : ""),
+          border: "1px solid var(--line-1)", canEdit: true, edit: () => this.go({ name: "payment" }, true) },
+        { k: "Delivery", v: "Free · arrives by " + fmtWeekdayDate(addDays(5)),
+          border: "0", canEdit: false, edit: () => {} }
+      ],
+      placeOrder: () => {
+        const all = this.orders();
+        const id = String(Math.max.apply(null, all.map((o) => Number(o.id) || 0)) + 1);
+        const items = s.cart.map((l) => { const pp = prod(l.id);
+          return { id: l.id, name: pp.name, colour: l.colour, qty: l.qty, price: pp.price }; });
+        const order = { id, email: s.email || "priya@example.com", placedAt: "2026-09-15", status: "processing",
+          deliveryDate: "2026-09-20", items, subtotal: t.sub, tax: t.tax, total: t.grand,
+          payment: paymentSummary(s.pay, s.card.no ? s.card.no.replace(/\D/g, "").slice(-4) : ""),
+          shipTo: Object.assign({}, s.ship) };
+        this.persist({ placed: [order].concat(s.placed), cart: [], lastOrderId: id });
+        this.go({ name: "order", id });
+      }
+    };
+  }
+
+  accountVals(c) {
+    const s = c.s, n = c.n, r = c.r, orders = c.orders;
+    const order = n.order ? orders.find((o) => o.id === (r.id || s.lastOrderId)) : null;
+    const od = n.orderDetail ? orders.find((o) => o.id === r.id) : null;
+    const lineOf = (l) => ({ name: l.name, qty: l.qty,
+      meta: [l.colour, "Qty " + l.qty, money(l.price) + " each"].filter(Boolean).join(" · "),
+      shortName: l.name.split(",")[0], lineTotalText: money(l.price * l.qty),
+      open: () => this.go({ name: "pdp", id: l.id }) });
+    const eligible = [];
+    orders.filter((o) => o.status === "delivered").forEach((o) => o.items.forEach((it) => eligible.push({ o, it })));
+    const acctItems = [
+      ["Overview", { name: "account" }, n.account],
+      ["Orders", { name: "orders" }, n.orders || n.orderDetail],
+      ["Returns", { name: "returns" }, n.returns || n.returnNew],
+      ["Wishlist · " + s.wish.length, { name: "wishlist" }, n.wishlist],
+      ["Addresses", { name: "addresses" }, n.addresses],
+      ["Profile & security", { name: "profile" }, n.profile]
+    ];
+    const trackOrder = s.trackState && s.trackState.order;
+    return {
+      isAcctHome: n.account, isOrders: n.orders, isOrderDetail: n.orderDetail,
+      isReturns: n.returns, isReturnNew: n.returnNew, isWishlist: n.wishlist,
+      isAddresses: n.addresses, isProfile: n.profile, isTrack: n.track, isNotFound: n.notFound,
+      showAcctNav: c.inAccount && c.wide,
+      showAcctTabs: c.inAccount && c.narrow,
+      acctNav: acctItems.map(([name, route, on]) => ({ name,
+        bg: on ? "var(--wash)" : "transparent",
+        ink: on ? "var(--ink)" : "var(--muted)",
+        weight: on ? "600" : "400",
+        chipBg: on ? "var(--ink)" : "transparent",
+        chipBorder: on ? "var(--ink)" : "var(--line-3)",
+        chipInk: on ? "var(--on-ink)" : "var(--muted)",
+        open: () => this.go(route) })),
+      signOut: () => { this.persist({ signedIn: false, firstName: "there" }); this.go({ name: "home" }); },
+      firstName: s.firstName,
+      acctEmail: s.signedIn ? (s.email || "priya@example.com") : "",
+      acctTileCols: c.narrow ? 1 : 3,
+      acctTiles: [
+        { label: "Orders", value: String(orders.length), open: () => this.go({ name: "orders" }) },
+        { label: "Saved items", value: String(s.wish.length), open: () => this.go({ name: "wishlist" }) },
+        { label: "Eligible to return", value: String(eligible.reduce((a, e) => a + e.it.qty, 0)), open: () => this.go({ name: "returns" }) }
+      ],
+      hasRecentOrder: orders.length > 0,
+      acctCards: [
+        { name: "Orders", note: orders.length + " order" + (orders.length === 1 ? "" : "s") + " · track, reorder, return", open: () => this.go({ name: "orders" }) },
+        { name: "Returns", note: eligible.length + " item" + (eligible.length === 1 ? "" : "s") + " eligible for return", open: () => this.go({ name: "returns" }) },
+        { name: "Wishlist", note: s.wish.length + " saved item" + (s.wish.length === 1 ? "" : "s"), open: () => this.go({ name: "wishlist" }) },
+        { name: "Addresses", note: "1 saved address", open: () => this.go({ name: "addresses" }) },
+        { name: "Profile & security", note: "Email, password, connected accounts", open: () => this.go({ name: "profile" }) },
+        { name: "Track an order", note: "Guest tracking, no sign-in needed", open: () => this.go({ name: "track" }) }
+      ],
+      recentOrder: orders.slice(0, 1).map((o) => ({
+        id: o.id, placed: fmtDate(o.placedAt), totalText: money(o.total), status: statusLabel(o),
+        statusInk: o.status === "delivered" ? "var(--success)" : "var(--deal)",
+        headline: shortName(o.items[0]),
+        sub: [o.items[0].colour, "Qty " + o.items[0].qty, money(o.items[0].price)].filter(Boolean).join(" · ")
+          + (o.items.length > 1 ? " · +" + (o.items.length - 1) + " more item" + (o.items.length > 2 ? "s" : "") : ""),
+        open: () => this.go({ name: "orderDetail", id: o.id })
+      })),
+      orderList: orders.map((o) => ({
+        id: o.id, placed: fmtDate(o.placedAt), totalText: money(o.total),
+        status: statusLabel(o),
+        statusInk: o.status === "delivered" ? "var(--success)" : "var(--deal)",
+        delivered: o.status === "delivered", inFlight: o.status !== "delivered",
+        headline: o.items[0].name.split(",")[0],
+        sub: [o.items[0].colour, "Qty " + o.items[0].qty, money(o.items[0].price)].filter(Boolean).join(" · ")
+          + (o.items.length > 1 ? " · +" + (o.items.length - 1) + " more item" + (o.items.length > 2 ? "s" : "") : ""),
+        open: () => this.go({ name: "orderDetail", id: o.id }),
+        track: () => this.go({ name: "orderDetail", id: o.id }),
+        buyAgain: () => { o.items.forEach((it) => this.addToCart(it.id, it.qty, it.colour)); },
+        startReturn: () => this.setState({ returnItem: o.id + ":" + o.items[0].id }, () => this.go({ name: "returnNew" }))
+      })),
+      odId: od ? od.id : "", odStatus: od ? statusLabel(od) : "",
+      odStatusInk: od && od.status === "delivered" ? "var(--success)" : "var(--deal)",
+      odDelivered: !!(od && od.status === "delivered"),
+      odStartReturn: () => od && this.setState({ returnItem: od.id + ":" + od.items[0].id }, () => this.go({ name: "returnNew" })),
+      odProgress: this.progressFor(od ? od.status : "processing", ["Order placed", "Shipped", "Delivered"]),
+      odLines: od ? od.items.map(lineOf) : [],
+      odFacts: od ? [
+        { k: "Placed", v: fmtDate(od.placedAt), sub: "" },
+        { k: "Ship to", v: od.shipTo.name, sub: formatAddress(od.shipTo) + ", " + od.shipTo.phone },
+        { k: "Payment", v: od.payment, sub: "" }
+      ] : [],
+      odSubtotalText: od ? money(od.subtotal) : "",
+      odTaxText: od ? money(od.tax) : "",
+      odTotalText: od ? money(od.total) : "",
+      returnStarted: !!s.returnStartedId, returnStartedId: s.returnStartedId,
+      hasEligible: eligible.length > 0, noEligible: eligible.length === 0,
+      eligibleItems: eligible.map(({ o, it }) => ({
+        name: it.name, meta: "Order " + o.id + " · delivered " + fmtShort(o.deliveryDate),
+        start: () => this.setState({ returnItem: o.id + ":" + it.id }, () => this.go({ name: "returnNew" })) })),
+      returnSteps: [{ n: "1", name: "Choose an item" }, { n: "2", name: "Tell us why" }, { n: "3", name: "Choose a refund" }],
+      returnOptions: eligible.map(({ o, it }) => {
+        const value = o.id + ":" + it.id;
+        const on = (s.returnItem || (eligible[0] && eligible[0].o.id + ":" + eligible[0].it.id)) === value;
+        return { name: it.name, orderId: o.id,
+          border: on ? "1.5px solid var(--ink)" : "1px solid var(--line-2)",
+          dot: on ? "5px solid var(--ink)" : "1.5px solid var(--line-4)",
+          pick: () => this.setState({ returnItem: value }) };
+      }),
+      returnReason: s.returnReason,
+      setReturnReason: (e) => this.setState({ returnReason: e.target.value }),
+      refundOptions: [["original", "Refund to original payment method", "3–5 days"], ["credit", "NextShop credit", "Instant"]].map(([k, name, note]) => ({
+        name, note,
+        border: s.refund === k ? "1.5px solid var(--ink)" : "1px solid var(--line-2)",
+        dot: s.refund === k ? "5px solid var(--ink)" : "1.5px solid var(--line-4)",
+        pick: () => this.setState({ refund: k }) })),
+      returnError: !!s.returnErrorText, returnErrorText: s.returnErrorText,
+      submitReturn: (e) => { e.preventDefault();
+        if (!s.returnReason) { this.setState({ returnErrorText: "Choose a reason so we can route the return." }); return; }
+        const chosen = s.returnItem || (eligible[0] && eligible[0].o.id + ":" + eligible[0].it.id) || "";
+        this.setState({ returnStartedId: chosen.split(":")[0], returnErrorText: "" }, () => this.go({ name: "returns" }));
+      },
+      wishItems: s.wish.map((id) => prod(id)).filter(Boolean).map((x) => this.card(x)),
+      noWish: n.wishlist && s.wish.length === 0,
+      addressList: (() => {
+        const all = (s.ship.line1 ? [s.ship] : []).concat(orders.map((o) => o.shipTo));
+        const key = (a) => [a.name, a.line1, a.city, a.postcode, a.phone].join("|").toLowerCase();
+        return all.filter((a, i) => all.findIndex((b) => key(b) === key(a)) === i)
+          .map((a, i) => ({ recent: i === 0, name: a.name, line1: a.line1,
+            cityLine: a.city + " " + a.postcode, phone: a.phone }));
+      })(),
+      profileName: s.profileName !== null ? s.profileName : (s.signedIn ? s.firstName + " Nair" : ""),
+      setProfileName: (e) => this.setState({ profileName: e.target.value }),
+      profileEmail: s.email || "priya@example.com",
+      profileSaved: s.profileSaved,
+      saveProfile: (e) => { e.preventDefault();
+        const nm = (s.profileName !== null ? s.profileName : s.firstName).trim();
+        if (!nm) return;
+        this.persist({ firstName: nm.split(" ")[0], profileSaved: true }); },
+      orderId: order ? order.id : "",
+      orderEmail: order ? order.email : "priya@example.com",
+      orderTotalText: order ? money(order.total) : "",
+      orderEta: order ? fmtWeekday(order.deliveryDate) : "",
+      orderLines: order ? order.items.map(lineOf) : [],
+      confirmFacts: order ? [
+        { k: "Placed", v: fmtDate(order.placedAt), sub: "" },
+        { k: "Ship to", v: order.shipTo.name, sub: formatAddress(order.shipTo) + ", " + order.shipTo.phone },
+        { k: "Payment", v: order.payment, sub: "" }
+      ] : [],
+      confirmSubtotal: order ? money(order.subtotal) : "",
+      confirmTax: order ? money(order.tax) : "",
+      orderStatusLine: order ? statusLabel(order) : "",
+      continueShoppingHref: () => { const p0 = order && prod(order.items[0].id);
+        this.go(p0 ? { name: "category", path: p0.path.slice(0, 2) } : { name: "products" }); },
+      trackThisOrder: () => order && this.go({ name: "orderDetail", id: order.id }),
+      trackId: s.trackId, trackEmail: s.trackEmail,
+      setTrackId: (e) => this.setState({ trackId: e.target.value }),
+      setTrackEmail: (e) => this.setState({ trackEmail: e.target.value }),
+      doTrack: (e) => { e.preventDefault();
+        const id = s.trackId.trim().replace(/^#/, "");
+        const mail = s.trackEmail.trim().toLowerCase();
+        const hit = orders.find((o) => o.id === id && o.email.toLowerCase() === mail);
+        this.setState({ trackState: { order: hit || null } });
+      },
+      trackFound: !!trackOrder, trackMissing: !!(s.trackState && !trackOrder),
+      trackOrderId: trackOrder ? trackOrder.id : "",
+      trackOrderStatus: trackOrder ? statusLabel(trackOrder) : "",
+      trackOrderPlaced: trackOrder ? fmtDate(trackOrder.placedAt) : "",
+      trackOrderItems: trackOrder
+        ? trackOrder.items.map((it) => ({ line: it.name + " × " + it.qty }))
+        : [],
+      goAccountOrders: () => this.go(s.signedIn ? { name: "orders" } : { name: "login", next: { name: "orders" } })
+    };
+  }
+}
+</script>
+</body>
+</html>

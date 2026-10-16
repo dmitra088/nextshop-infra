@@ -1,0 +1,36 @@
+{
+  "name": "nextshop-workspace",
+  "private": true,
+  "description": "Local workspace for the NextShop repos (nextshop-infra is the root; the nested repos are cloned by `npm run clone`).",
+  "packageManager": "npm@11.13.0",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "workspaces": [
+    "packages/*",
+    "zones/*",
+    "services/*"
+  ],
+  "scripts": {
+    "clone": "node scripts/clone-all.mjs",
+    "gateway:up": "docker compose -f dev/compose.yml up -d",
+    "gateway:down": "docker compose -f dev/compose.yml down",
+    "build:kits": "npm run build -w packages/web-kit && npm run build -w packages/service-kit",
+    "predev": "npm run build:kits && npm run gateway:up",
+    "dev": "concurrently -k -n web-kit,service-kit,storefront,checkout,account,admin,auth,catalog,order \"npm run dev -w packages/web-kit\" \"npm run dev -w packages/service-kit\" \"npm run dev -w zones/storefront\" \"npm run dev -w zones/checkout\" \"npm run dev -w zones/account\" \"npm run dev -w zones/admin\" \"npm run dev -w services/auth-service\" \"npm run dev -w services/catalog-service\" \"npm run dev -w services/order-service\"",
+    "build": "npm run build --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "admin:create": "npm run admin:create -w services/auth-service --",
+    "lock-sync": "node scripts/lock-sync.mjs",
+    "e2e": "playwright test -c e2e/playwright.config.ts",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "concurrently": "10.0.6",
+    "prettier": "3.9.10",
+    "prettier-plugin-tailwindcss": "0.8.1"
+  }
+}

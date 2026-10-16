@@ -1,0 +1,53 @@
+# Local dev gateway: http://localhost:3000 -> the apps' `next dev` / `tsx watch` servers on the host.
+# Routes mirror ZONES / SERVICES in @dmitra088/nextshop-web-kit/zones (docs/contracts.md section 2); infra CI checks
+# them with scripts/check-routes.mjs. Prefixes match by path segment: "/cart" and "/cart/*", never "/cart*".
+# reverse_proxy passes WebSocket upgrades (Next HMR at <assetPrefix>/_next/hmr) and keeps the original Host header.
+{
+	auto_https off
+	admin off
+}
+
+:3000 {
+	# Services
+	@auth path /api/auth /api/auth/*
+	handle @auth {
+		reverse_proxy host.docker.internal:4000
+	}
+
+	@catalog path /api/catalog /api/catalog/*
+	handle @catalog {
+		reverse_proxy host.docker.internal:4001
+	}
+
+	@orders path /api/orders /api/orders/*
+	handle @orders {
+		reverse_proxy host.docker.internal:4002
+	}
+
+	# Zones (each owns its pages plus its own <zone>-static asset prefix)
+	@checkout path /cart /cart/* /checkout /checkout/* /order /order/* /checkout-static /checkout-static/*
+	handle @checkout {
+		reverse_proxy host.docker.internal:3101
+	}
+
+	@account path /account /account/* /account-static /account-static/*
+	handle @account {
+		reverse_proxy host.docker.internal:3102
+	}
+
+	@admin path /admin /admin/* /admin-static /admin-static/*
+	handle @admin {
+		reverse_proxy host.docker.internal:3103
+	}
+
+	# Dev only: the Next dev overlay requests /__nextjs_* at the site root whichever zone rendered the page.
+	@nextDev path /__nextjs*
+	handle @nextDev {
+		reverse_proxy {$DEV_ZONE_UPSTREAM:host.docker.internal:3100}
+	}
+
+	# Default zone: everything nobody else claims
+	handle {
+		reverse_proxy host.docker.internal:3100
+	}
+}

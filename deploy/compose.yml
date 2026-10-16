@@ -1,0 +1,156 @@
+# Production host: one EC2 t4g.small (arm64, 2 GiB) behind CloudFront.
+#
+# sync.sh mirrors this folder to /opt/nextshop/ and every script runs compose through bin/lib.sh's wrapper:
+#   docker compose -p nextshop --project-directory /opt/nextshop -f /opt/nextshop/compose.yml \
+#     --env-file /srv/nextshop/images.env ...
+# - /srv/nextshop/images.env (data volume) holds ECR_REGISTRY plus one <APP>_TAG line per deployed app. Only
+#   deploy.sh writes the tags; an app that was never deployed has the placeholder tag "none".
+# - /srv/nextshop/env/<app>.env (0600) come from SSM via render-env.sh and hold only what each container needs.
+# - Memory caps: caddy 64m + postgres 384m + auth 192m + 4 zones x 256m = 1.6 GiB; phase2 adds 2 x 128m.
+name: nextshop
+
+x-logging: &logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-healthcheck: &healthcheck
+  interval: 10s
+  timeout: 5s
+  retries: 3
+  start_period: 60s
+
+# Node apps: images run as a non-root user and need no Linux capabilities.
+x-node-app: &node-app
+  restart: unless-stopped
+  init: true
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  logging: *logging
+
+x-zone: &zone
+  <<: *node-app
+  environment:
+    NODE_ENV: production
+    HOSTNAME: 0.0.0.0
+    PORT: "3000"
+    NODE_OPTIONS: --max-old-space-size=160
+  depends_on:
+    auth-service:
+      condition: service_healthy
+  mem_limit: 256m
+
+x-phase2-service: &phase2-service
+  <<: *node-app
+  profiles: [phase2]
+  environment:
+    NODE_ENV: production
+    PORT: "4000"
+    LOG_LEVEL: info
+    NODE_OPTIONS: --max-old-space-size=96
+  depends_on:
+    postgres:
+      condition: service_healthy
+    auth-service:
+      condition: service_healthy
+  mem_limit: 128m
+  healthcheck:
+    <<: *healthcheck
+    test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/healthz',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80" # the security group admits only CloudFront's origin-facing prefix list
+    env_file: /srv/nextshop/env/caddy.env # ORIGIN_VERIFY
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - /srv/nextshop/caddy/data:/data
+      - /srv/nextshop/caddy/config:/config
+    mem_limit: 64m
+    logging: *logging
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=40", "-c", "work_mem=4MB"]
+    env_file: /srv/nextshop/env/postgres.env # POSTGRES_PASSWORD + the app role passwords
+    volumes:
+      - /srv/nextshop/pgdata:/var/lib/postgresql/data
+      - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
+      - ./postgres:/opt/nextshop-postgres:ro # ensure.sh, run by initdb and by every sync
+    mem_limit: 384m
+    stop_grace_period: 60s
+    healthcheck:
+      # TCP, not the socket: during initdb the temporary server only listens on the socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 120s
+    logging: *logging
+
+  auth-service:
+    <<: *node-app
+    image: ${ECR_REGISTRY:?set ECR_REGISTRY in /srv/nextshop/images.env}/nextshop/auth-service:${AUTH_SERVICE_TAG:-none}
+    env_file: /srv/nextshop/env/auth-service.env
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      LOG_LEVEL: info
+      NODE_OPTIONS: --max-old-space-size=128
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 192m
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/healthz',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+
+  storefront:
+    <<: *zone
+    image: ${ECR_REGISTRY:?set ECR_REGISTRY in /srv/nextshop/images.env}/nextshop/storefront:${STOREFRONT_TAG:-none}
+    env_file: /srv/nextshop/env/storefront.env
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+
+  checkout:
+    <<: *zone
+    image: ${ECR_REGISTRY:?set ECR_REGISTRY in /srv/nextshop/images.env}/nextshop/checkout:${CHECKOUT_TAG:-none}
+    env_file: /srv/nextshop/env/checkout.env
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/checkout-static/healthz',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+
+  account:
+    <<: *zone
+    image: ${ECR_REGISTRY:?set ECR_REGISTRY in /srv/nextshop/images.env}/nextshop/account:${ACCOUNT_TAG:-none}
+    env_file: /srv/nextshop/env/account.env
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/account-static/healthz',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+
+  admin:
+    <<: *zone
+    image: ${ECR_REGISTRY:?set ECR_REGISTRY in /srv/nextshop/images.env}/nextshop/admin:${ADMIN_TAG:-none}
+    env_file: /srv/nextshop/env/admin.env
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/admin-static/healthz',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+
+  # Phase 2: deployed only when explicitly named (deploy.sh adds --profile phase2).
+  catalog-service:
+    <<: *phase2-service
+    image: ${ECR_REGISTRY:?set ECR_REGISTRY in /srv/nextshop/images.env}/nextshop/catalog-service:${CATALOG_SERVICE_TAG:-none}
+    env_file: /srv/nextshop/env/catalog-service.env
+
+  order-service:
+    <<: *phase2-service
+    image: ${ECR_REGISTRY:?set ECR_REGISTRY in /srv/nextshop/images.env}/nextshop/order-service:${ORDER_SERVICE_TAG:-none}
+    env_file: /srv/nextshop/env/order-service.env

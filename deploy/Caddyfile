@@ -1,0 +1,83 @@
+# Production gateway on the EC2 host, behind CloudFront (TLS ends there; CloudFront talks to this host over HTTP).
+# Only CloudFront can reach :80 (security group), and CloudFront adds the secret X-Origin-Verify header to every
+# origin request, so a request without it gets a 403. Caddy refuses to start if ORIGIN_VERIFY is empty.
+# Routes mirror ZONES / SERVICES in @dmitra088/nextshop-web-kit/zones (docs/contracts.md section 2); infra CI checks
+# them with scripts/check-routes.mjs. Prefixes match by path segment: "/cart" and "/cart/*", never "/cart*".
+# admin is off, so a changed Caddyfile needs a container restart (sync.sh recreates caddy when the file changes).
+{
+	auto_https off
+	admin off
+	servers {
+		# Only CloudFront can reach :80, so every peer is a trusted proxy.
+		trusted_proxies static 0.0.0.0/0 ::/0
+		client_ip_headers X-Forwarded-For
+	}
+}
+
+# Proxy to one app. The apps see https, the public host and the viewer's IP; the origin secret is not forwarded.
+# Every peer is trusted, so without these lines Caddy would pass viewer-sent X-Forwarded-Host/Proto/For through
+# unchanged. (`caddy validate` calls the X-Forwarded-Host line "unnecessary"; with trusted proxies it isn't.)
+(app) {
+	reverse_proxy {args[0]} {
+		# deploy.sh recreates one container at a time; keep retrying the dial while the new one starts instead of
+		# answering 502 straight away.
+		lb_try_duration 10s
+		lb_try_interval 250ms
+		header_up X-Forwarded-Proto https
+		header_up X-Forwarded-Host {host}
+		header_up X-Forwarded-For {viewer_ip}
+		header_up -X-Origin-Verify
+	}
+}
+
+:80 {
+	encode zstd gzip
+	header -Server
+
+	# CloudFront appends the viewer's address as the LAST X-Forwarded-For entry; anything before it came from the
+	# viewer and can be forged. So the apps get that last entry ({client_ip} would be the first, forgeable one).
+	map {header.X-Forwarded-For} {viewer_ip} {
+		~([^,\s]+)\s*$ "${1}"
+		default {remote_host}
+	}
+
+	@originUnverified not header X-Origin-Verify {$ORIGIN_VERIFY}
+
+	# Services
+	@auth path /api/auth /api/auth/*
+	@catalog path /api/catalog /api/catalog/*
+	@orders path /api/orders /api/orders/*
+
+	# Zones (each owns its pages plus its own <zone>-static asset prefix)
+	@checkout path /cart /cart/* /checkout /checkout/* /order /order/* /checkout-static /checkout-static/*
+	@account path /account /account/* /account-static /account-static/*
+	@admin path /admin /admin/* /admin-static /admin-static/*
+
+	# `route` runs its directives in the order written, so the origin check always comes first.
+	route {
+		respond @originUnverified "Forbidden" 403
+
+		handle @auth {
+			import app auth-service:4000
+		}
+		handle @catalog {
+			import app catalog-service:4000
+		}
+		handle @orders {
+			import app order-service:4000
+		}
+		handle @checkout {
+			import app checkout:3000
+		}
+		handle @account {
+			import app account:3000
+		}
+		handle @admin {
+			import app admin:3000
+		}
+		# Default zone: everything nobody else claims
+		handle {
+			import app storefront:3000
+		}
+	}
+}

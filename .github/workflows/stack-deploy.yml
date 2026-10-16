@@ -1,0 +1,109 @@
+# Applies aws/stack.yaml to the existing "nextshop" stack: create a change set, print it, execute it.
+# Run it by hand from main; clicking "Run workflow" is the approval (GitHub Free private repos have no environment
+# reviewers). Parameters keep their current values (`aws cloudformation deploy` reuses them), so a parameter added
+# to the template needs a Default.
+name: stack-deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: stack
+  cancel-in-progress: false
+
+# Set once from the stack outputs.
+env:
+  AWS_REGION: "" # e.g. ap-south-1
+  INFRA_ROLE_ARN: "" # output InfraRoleArn
+  CFN_EXEC_ROLE_ARN: "" # output CfnExecutionRoleArn
+  BUCKET: "" # output BucketName (empty: read from SSM /nextshop/prod/bucket); templates upload to cfn/
+  STACK_NAME: nextshop
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check configuration
+        id: cfg
+        run: |
+          if [ -z "$AWS_REGION" ] || [ -z "$INFRA_ROLE_ARN" ] || [ -z "$CFN_EXEC_ROLE_ARN" ]; then
+            echo "::notice title=Stack deploy skipped::Set AWS_REGION, INFRA_ROLE_ARN and CFN_EXEC_ROLE_ARN in .github/workflows/stack-deploy.yml from the stack outputs."
+            echo "aws=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "aws=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.cfg.outputs.aws == 'true'
+        with:
+          persist-credentials: false
+
+      - name: Configure AWS credentials (OIDC)
+        if: steps.cfg.outputs.aws == 'true'
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ env.INFRA_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: stack-deploy-${{ github.run_id }}
+
+      - name: Create the change set
+        id: changeset
+        if: steps.cfg.outputs.aws == 'true'
+        run: |
+          bucket=${BUCKET:-$(aws ssm get-parameter --name /nextshop/prod/bucket --query Parameter.Value --output text)}
+          set +e
+          out=$(aws cloudformation deploy \
+            --stack-name "$STACK_NAME" \
+            --template-file aws/stack.yaml \
+            --s3-bucket "$bucket" --s3-prefix cfn \
+            --capabilities CAPABILITY_NAMED_IAM \
+            --role-arn "$CFN_EXEC_ROLE_ARN" \
+            --no-execute-changeset \
+            --no-fail-on-empty-changeset 2>&1)
+          rc=$?
+          set -e
+          echo "$out"
+          [ "$rc" = 0 ] || exit "$rc"
+          arn=$(grep -oE 'arn:aws[a-z-]*:cloudformation:[^ ]+:changeSet/[^ ]+' <<<"$out" | head -n 1 || true)
+          [ -n "$arn" ] || echo "::notice title=No changes::The stack already matches aws/stack.yaml."
+          echo "arn=$arn" >> "$GITHUB_OUTPUT"
+
+      - name: Show the change set
+        if: steps.changeset.outputs.arn != ''
+        env:
+          CHANGE_SET: ${{ steps.changeset.outputs.arn }}
+        run: |
+          aws cloudformation describe-change-set --change-set-name "$CHANGE_SET" \
+            --query 'Changes[].ResourceChange.{Action:Action,Resource:LogicalResourceId,Type:ResourceType,Replacement:Replacement}' \
+            --output table | tee "$RUNNER_TEMP/changes.txt"
+          {
+            echo '### Change set'
+            echo '```'
+            cat "$RUNNER_TEMP/changes.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Execute the change set
+        if: steps.changeset.outputs.arn != ''
+        env:
+          CHANGE_SET: ${{ steps.changeset.outputs.arn }}
+        run: |
+          aws cloudformation execute-change-set --change-set-name "$CHANGE_SET"
+          aws cloudformation wait stack-update-complete --stack-name "$STACK_NAME"
+          aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query 'Stacks[0].Outputs' --output table
+
+      - name: Recent stack events
+        if: failure() && steps.cfg.outputs.aws == 'true'
+        run: |
+          aws cloudformation describe-stack-events --stack-name "$STACK_NAME" --max-items 25 \
+            --query 'StackEvents[].[Timestamp,LogicalResourceId,ResourceStatus,ResourceStatusReason]' --output table || true

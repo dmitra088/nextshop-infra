@@ -1,0 +1,20 @@
+# The nested repos are separate git repositories (see scripts/clone-all.mjs).
+/packages/
+/zones/
+/services/
+
+# Workspace-only install state: each repo commits its own lockfile instead.
+/package-lock.json
+node_modules/
+
+# Local secrets and tooling output.
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+e2e/test-results/
+e2e/playwright-report/
+e2e/.auth/
+e2e/screenshots/
+e2e/design-compare/

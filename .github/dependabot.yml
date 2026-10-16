@@ -1,0 +1,19 @@
+# Monthly, grouped updates. The workspace root's own package.json (Playwright, concurrently, Prettier) is the only
+# npm manifest in this repo; the nested app and kit repos have their own Dependabot configs.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      npm:
+        patterns: ["*"]
