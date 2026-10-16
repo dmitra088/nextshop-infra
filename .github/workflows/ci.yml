@@ -70,6 +70,9 @@ jobs:
           node-version: 24
           registry-url: https://npm.pkg.github.com
           scope: "@dmitra088"
+          # package.json's packageManager field turns on npm caching automatically, which needs a lockfile; this repo
+          # deliberately has none (the root lockfile is workspace-only), so the job failed before it started.
+          package-manager-cache: false
 
       - name: Routes contract (Caddyfiles vs web-kit ZONES/SERVICES)
         env:
