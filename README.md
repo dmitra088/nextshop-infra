@@ -120,6 +120,7 @@ These scripts print what they do and accept `--dry-run` and `--help`.
 | [docs/deploy.md](docs/deploy.md) | You're standing up AWS or deploying, rolling back, or adding a domain |
 | [docs/aws-cost.md](docs/aws-cost.md) | You want to know what AWS costs, or to tear it all down |
 | [docs/runbooks.md](docs/runbooks.md) | Something needs doing in production: admins, secrets, backups, logs, memory |
+| [docs/backend/README.md](docs/backend/README.md) | You're building the backend (Phase 2): API and DB design, frontend switch-over, AWS rollout, phase plan |
 
 ## What's in this repo
 

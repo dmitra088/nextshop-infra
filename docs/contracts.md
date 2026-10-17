@@ -79,6 +79,11 @@ every environment. Each app validates its env with zod at startup.
 
 `PORT`, `DATABASE_URL`, `AUTH_INTERNAL_URL`, `PUBLIC_URL`, `LOG_LEVEL`, `GIT_SHA`.
 
+**Phase 2 (planned, not binding yet):** the backend adds `CATALOG_INTERNAL_URL` and `ORDER_INTERNAL_URL` (zones;
+`CATALOG_INTERNAL_URL` also for order-service), `INTERNAL_API_TOKEN` (both services) and `DEMO_ORDERS_ENABLED`
+(order-service, dev and CI only). They become binding here in the change that introduces them; see
+[backend/integration.md](backend/integration.md) and [backend/deployment.md](backend/deployment.md).
+
 ### Local dev database URLs
 
 The roles are created by `dev/postgres/initdb/01-init.sh`.
@@ -121,6 +126,10 @@ Values are JSON; readers re-validate the shape because cookies are client-contro
 | `checkout` | `{ address?: {name,line1,city,postcode,phone}, payment?: {method: card\|upi\|netbanking, last4?} }` | — |
 | `orders` | `Order[]`, newest first | 5 (placed orders only) |
 | `nextshop-theme` | `light` or `dark` (JS-readable, 1 year) | — |
+
+**Phase 2 (planned):** order-service replaces the `wishlist` and `orders` cookies and the signed-in cart; `cart` stays
+for guests (the zone proxy merges it after sign-in) and `checkout` gains a `checkoutId`. See
+[backend/integration.md](backend/integration.md).
 
 The Better Auth session cookie (`better-auth.session_token`, `__Secure-` prefixed over https) belongs to auth-service.
 Zones only check that it exists (proxy) and forward the whole `Cookie` header to auth-service.

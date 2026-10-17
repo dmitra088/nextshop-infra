@@ -236,3 +236,6 @@ The full first-time setup is in [deploy.md](deploy.md).
   and the `cart` / `wishlist` / `orders` cookies.
 - The admin zone gets create/update/delete screens.
 - Their deploys get switched on (`node scripts/set-repo-vars.mjs --phase2`).
+
+The approved design (API, databases, frontend switch-over, AWS rollout and the phased execution plan) is in
+[backend/README.md](backend/README.md), the entry point for the backend work.
