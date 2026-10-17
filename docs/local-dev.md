@@ -211,6 +211,41 @@ The Google button says "not configured" until auth-service has credentials. To t
 3. Make sure your Google email is on `CUSTOMER_EMAIL_ALLOWLIST` (or that the list is empty).
 4. Restart `npm run dev` so auth-service rereads its env.
 
+## Making a change and shipping it
+
+The workspace root is the nextshop-infra repo, and each folder under `packages/`, `zones/` and `services/` is a
+separate clone of its own repo (the root's `.gitignore` leaves them out). So git does the right thing as long as you run
+it in the folder you changed. Opening `nextshop.code-workspace` in VS Code shows all ten repos in Source Control, each
+with its own changes, commit box and push.
+
+A change to one zone, for example checkout:
+
+```sh
+cd zones/checkout
+git switch main && git pull           # start from the latest main
+git switch -c fix/cart-copy           # one branch per change
+# ...edit; `npm run dev` at the workspace root shows it in the whole site at http://localhost:3000...
+npm run lint                          # also typecheck and test (or from the root: npm run lint -w zones/checkout)
+git add -A && git commit -m "Fix cart copy"
+git push -u origin fix/cart-copy
+gh pr create --fill                   # CI runs on the pull request
+gh pr merge --squash --delete-branch  # once CI is green; the push to main deploys checkout (when DEPLOY_ENABLED is on)
+```
+
+- GitHub Free has no branch protection for private repos, so nothing stops a direct push to `main`. CI runs only on
+  pull requests, though, so use them.
+- **A new dependency:** run `npm install <pkg> -w zones/checkout` at the root, then
+  `npm run lock-sync -- --only checkout`, and commit `package.json` and `package-lock.json` together. The root lockfile
+  isn't committed, so without lock-sync the repo's own lockfile goes stale and CI's `npm ci` fails.
+- **A change to a kit and a zone together:** develop both here; the zone uses your local kit straight away. Merge the
+  kit change first, release it and bump the consumers ([below](#working-on-the-kits)), then merge the zone change with
+  the new pin. Until the kit is published, the zone's CI installs the old version from GitHub Packages and fails.
+- A change that spans repos lands as one pull request per repo.
+
+A standalone clone of one repo (say `D:\Github NextJS App\nextshop-checkout`) works for git too, but it runs only that
+zone, against the published kit. Keep one working copy per repo, ideally the workspace's, so two clones never drift
+apart.
+
 ## Working on the kits
 
 - `npm run dev` rebuilds a kit's `dist/` on every save, and the zones or services reload. You don't publish anything
