@@ -246,6 +246,45 @@ A standalone clone of one repo (say `D:\Github NextJS App\nextshop-checkout`) wo
 zone, against the published kit. Keep one working copy per repo, ideally the workspace's, so two clones never drift
 apart.
 
+## Working as a team
+
+**Each developer, once:**
+
+1. The owner adds them as a collaborator on all ten repos (each repo's **Settings → Collaborators**; personal-account
+   repos have no teams), and checks that both kit packages let them read: the package settings' **Manage access**
+   lists them, or the package inherits access from its repository.
+2. `gh auth login`, then `gh auth refresh -s read:packages`: the default login lacks the scope `npm install` needs for
+   the kits.
+3. Clone nextshop-infra, then `npm run clone`, set `NODE_AUTH_TOKEN`, `npm install`, `npm run dev`
+   ([README quick start](../README.md#quick-start-windows-powershell-or-git-bash)).
+4. Work from `nextshop.code-workspace` in VS Code, so Source Control shows each repo separately.
+
+**Every day:**
+
+- `npm run pull` brings every repo up to date; it fast-forwards only, and skips any repo with local changes.
+- `npm run status` shows each repo's branch, commits to push or pull, and uncommitted changes. Run it before you start
+  and before you push; a plain `git status` at the root only ever shows nextshop-infra.
+- Give each task one branch per repo it touches, named after the task (`feat/42-gift-wrap`), so its pull requests are
+  easy to find. Open each pull request in its own repo, link the task, get a teammate's review, squash-merge.
+- Merging to `main` deploys that one app (once deploys are on). Nothing else redeploys.
+
+**Who changes what.** The repos follow the site's areas, so most tasks stay inside one zone or service and four people
+rarely collide. To route reviews, add `.github/CODEOWNERS` to a repo and GitHub requests the owner's review
+automatically. GitHub Free can't *require* reviews or block direct pushes to `main` in private repos (that needs GitHub
+Team or public repos), so "no direct pushes to main" is a team rule. web-kit and service-kit affect every app: review
+their changes carefully, and let one person own kit releases.
+
+**A task that spans repos** (say a new web-kit component used by checkout and account):
+
+1. Use the same branch name in each repo and build them together in the workspace; the zones use your local kit.
+2. Merge the kit's pull request first, then release it and bump the consumers
+   ([runbooks.md](runbooks.md#release-a-kit-and-roll-it-out)); `bump-kit.mjs` moves every consumer's pin.
+3. Then merge the zone pull requests, each including its pin bump.
+
+**When two people change the same repo,** rebase onto the latest `main` before opening or updating your pull request
+(`git fetch` then `git rebase origin/main`). If both of you changed dependencies, resolve `package.json`, then rerun
+`npm run lock-sync -- --only <repo>` rather than hand-merging `package-lock.json`.
+
 ## Working on the kits
 
 - `npm run dev` rebuilds a kit's `dist/` on every save, and the zones or services reload. You don't publish anything

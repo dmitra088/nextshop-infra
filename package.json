@@ -13,6 +13,8 @@
   ],
   "scripts": {
     "clone": "node scripts/clone-all.mjs",
+    "status": "node scripts/repos.mjs status",
+    "pull": "node scripts/repos.mjs pull",
     "gateway:up": "docker compose -f dev/compose.yml up -d",
     "gateway:down": "docker compose -f dev/compose.yml down",
     "build:kits": "npm run build -w packages/web-kit && npm run build -w packages/service-kit",

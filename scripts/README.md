@@ -7,6 +7,7 @@ because Windows won't spawn `npm.cmd` without a shell).
 | Script | What it does | Docs |
 |---|---|---|
 | `clone-all.mjs` (`npm run clone`) | Clones any missing nested repo into `packages/`, `zones/`, `services/` with `gh repo clone` | [README](../README.md#quick-start-windows-powershell-or-git-bash) |
+| `repos.mjs status` / `pull` (`npm run status`, `npm run pull`) | Shows every repo's branch, ahead/behind and uncommitted changes; fast-forwards the clean ones | [local-dev.md](../docs/local-dev.md#working-as-a-team) |
 | `bootstrap-github.mjs` | Creates the ten private repos, sets nextshop-infra's Actions access to `user`, prints the manual package-access step | [bootstrap.md](../docs/bootstrap.md) |
 | `lock-sync.mjs` (`npm run lock-sync`) | Regenerates each nested repo's own `package-lock.json` against GitHub Packages | [bootstrap.md](../docs/bootstrap.md#6-lock-sync-the-consumers) |
 | `bump-kit.mjs <web-kit\|service-kit> <version>` | Pins every consumer to a released kit version, then lock-syncs them | [runbooks.md](../docs/runbooks.md#release-a-kit-and-roll-it-out) |

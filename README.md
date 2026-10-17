@@ -97,6 +97,8 @@ its `.env`, saved to `services/auth-service/.mail/outbox.jsonl`. Google sign-in 
 | `npm run admin:create -- --email … --name …` | Creates a local admin (prompts for a password of 12+ characters) |
 | `npm run e2e` | Playwright contract tests against http://localhost:3000 ([e2e/README.md](e2e/README.md)) |
 | `npm run clone` | Clones any missing nested repo (`scripts/clone-all.mjs`) |
+| `npm run status` | Every repo's branch, commits to push or pull, and uncommitted changes (each folder is its own git repo; see [local-dev.md](docs/local-dev.md#working-as-a-team)) |
+| `npm run pull` | Fast-forwards every repo that has no local changes (`scripts/repos.mjs`) |
 | `npm run lock-sync` | Regenerates each nested repo's own lockfile against GitHub Packages (`scripts/lock-sync.mjs`) |
 | `node scripts/bump-kit.mjs web-kit 0.2.0` | Pins every consumer to a released kit version, then lock-syncs them |
 | `node scripts/bootstrap-github.mjs` | One-time: creates the ten repos and sets Actions access |
