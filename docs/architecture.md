@@ -45,7 +45,9 @@ auth-service 192 MB, Postgres 384 MB, Caddy 64 MB) so the 2 GiB box doesn't swap
 Each zone is a separate repo, image and container. They share code through **web-kit**
 (`@dmitra088/nextshop-web-kit`): the theme, the chrome (header, footer, tab bar, toast…), the mock catalog, the cookie
 stores, the route table and the auth helpers. A zone's `next.config.ts` is one line, `withZone("<zone>")`, which sets
-the asset prefix, `output: "standalone"`, a per-zone `deploymentId` and the Server Actions origin.
+the asset prefix, `output: "standalone"`, a per-zone `deploymentId` and, when `PUBLIC_URL` is set at build time, the
+Server Actions allowed origin. Production images are built without it, so there Next's same-origin check (the `Origin`
+header against `X-Forwarded-Host`, which Caddy sets to the public host) is what admits Server Actions.
 
 ### Services (Express 5, TypeScript, ESM)
 
@@ -80,6 +82,8 @@ CloudFront terminates TLS on the free `dXXXX.cloudfront.net` name and forwards e
   both compare the request's origin with the public URL.
 - Only immutable build assets are cached: `/_next/static/*` (storefront) and `/*-static/_next/static/*` (the other
   zones), with **CachingOptimized**. Their file names contain content hashes, so they never go stale.
+- Every behaviour adds the managed **SecurityHeadersPolicy**: HSTS (one year), `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: SAMEORIGIN` and `Referrer-Policy: strict-origin-when-cross-origin`.
 - The always-free tier (1 TB out, 10 M requests a month) covers this site many times over.
 
 A custom domain later is an ACM certificate in us-east-1 plus an alias on the distribution

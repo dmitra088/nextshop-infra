@@ -75,6 +75,13 @@ take_lock() {
   flock -w "${1:-900}" 9 || die "timed out waiting for $LOCK_FILE"
 }
 
+# dump_complete <file.sql.gz>: true when the gzipped dump ends with the comment pg_dumpall writes last. A dump cut
+# short (a crash, a full disk, a killed container) lacks it; backup.sh won't upload such a dump and restore.sh won't
+# replay one. (grep without -q reads to the end, so pipefail can't see a SIGPIPE.)
+dump_complete() {
+  gzip -dc "$1" 2>/dev/null | tail -n 5 | grep -F 'PostgreSQL database cluster dump complete' >/dev/null
+}
+
 # storefront -> STOREFRONT_TAG, auth-service -> AUTH_SERVICE_TAG
 tag_var() {
   local name=${1^^}

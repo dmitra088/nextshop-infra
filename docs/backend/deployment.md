@@ -46,6 +46,7 @@ Phase 1 staged most of the backend's deploy path. Each row was checked against t
 | The `nextshop-deploy` role trusts `repo:dmitra088@44958223/nextshop-*:ref:refs/heads/main` running `deploy-app.yml@refs/heads/main`, which covers both service repos | `aws/stack.yaml`: `DeployRole` | Ready |
 | `deploy-app.yml` accepts both apps. Each service repo's `deploy.yml` calls it with `/api/catalog/healthz` or `/api/orders/healthz` and runs only when `DEPLOY_ENABLED == 'true'`, which is unset today | `.github/workflows/deploy-app.yml`, `services/*/.github/workflows/deploy.yml` | Ready |
 | The instance role reads every `/nextshop/prod/*` parameter and decrypts through SSM, so a new SecureString needs no IAM change | `aws/stack.yaml`: `InstanceRole` (`ReadConfig`, `DecryptConfigViaSsm`) | Ready |
+| Only auth-service can use the instance role from a container: it has the fixed address `172.30.0.10`, and `bin/imds-guard.sh` drops every other container's traffic to the instance metadata service. catalog-service and order-service get automatic addresses (from `172.30.0.128/25`), so they're blocked, and they need no AWS credentials. If one ever does, it needs a fixed `ipv4_address` in the low half of the subnet (`172.30.0.2` to `.127`) and its own `RETURN` rule in `bin/imds-guard.sh` | `deploy/compose.yml` (`networks`, auth-service's `ipv4_address`), `deploy/bin/imds-guard.sh` | Ready, unchanged |
 | Compose services `catalog-service` and `order-service` behind the `phase2` profile: `mem_limit: 128m`, `--max-old-space-size=96`, healthcheck on `/healthz`, env from `/srv/nextshop/env/<app>.env` | `deploy/compose.yml`: `x-phase2-service` | Heap and healthcheck change |
 | `deploy.sh` adds `--profile phase2` for both (`PHASE2_APPS`). Their tags live in `/srv/nextshop/images.env` as `CATALOG_SERVICE_TAG` and `ORDER_SERVICE_TAG`, absent until the first deploy | `deploy/bin/deploy.sh`, `deploy/bin/lib.sh` | Ready |
 | Caddy sends `/api/catalog`, `/api/catalog/*` to `catalog-service:4000` and `/api/orders`, `/api/orders/*` to `order-service:4000`. Every other path, including `/internal/*` and `/readyz`, goes to the storefront | `deploy/Caddyfile` | Ready, unchanged |
@@ -125,7 +126,7 @@ warning. B5 makes checkout strict too, for all four URLs: `PUBLIC_URL`, `AUTH_IN
 | `aws/cloudshell-secrets.sh` | Generate `internal-api-token` | B1b |
 | `deploy/bin/render-env.sh` | `INTERNAL_API_TOKEN` for both services (written when present, never required); `CATALOG_INTERNAL_URL` for order-service; `CATALOG_INTERNAL_URL` and `ORDER_INTERNAL_URL` for the four zones | B1b |
 | `deploy/compose.yml` | Services: `--max-old-space-size=80` at `mem_limit: 128m`, healthcheck on `/readyz` | B1b |
-| `aws/stack.yaml` | `t4g.medium` in `InstanceType`'s `AllowedValues`, the documented paid fallback | B1b |
+| `aws/stack.yaml` | `t4g.medium` in `InstanceType`'s `AllowedValues`, the documented fallback (paid plan only) | B1b |
 | `scripts/set-repo-vars.mjs` | `--only <repo,...>` | B1b |
 | `.github/workflows/smoke.yml` | Backend checks | Step 6 |
 | `e2e/tests/routing.spec.ts` | The services' health tests stop skipping on non-local runs | Step 6 |
@@ -154,10 +155,10 @@ generate internal-api-token "Token for order-service calls to catalog-service /i
 ### `deploy/bin/render-env.sh`
 
 ```bash
+  # require ..., the better-auth-secret length check and the Google pair check (unchanged)
   local public_url=${PARAM[public-url]} auth_internal_url=http://auth-service:4000
   local catalog_internal_url=http://catalog-service:4000 order_internal_url=http://order-service:4000
   [[ $public_url == https://* ]] || log "warning: public-url ($public_url) is not https"
-  [ -n "$(param mail-from)" ] || log "warning: mail-from is empty, so password-reset email can't be sent"
   # Not require-d: a missing token must never stop a host sync (sync.sh runs this under set -e). The services' env
   # validation refuses to start in production without it, so only their deploys fail, and deploy.sh rolls them back.
   local internal_api_token
@@ -253,8 +254,9 @@ x-phase2-service: &phase2-service
     Default: t4g.small
     AllowedValues: [t4g.small, t4g.medium, t3.small]
     Description: >-
-      t4g.small is arm64, like the images CI builds. t4g.medium (arm64, 4 GiB) is the paid fallback when the 2 GiB host
-      runs short of memory (docs/backend/deployment.md). t3.small (x86_64) also needs an x86_64 AmiId and amd64 images.
+      t4g.small is arm64, like the images CI builds. t4g.medium (arm64, 4 GiB) is the fallback when the 2 GiB host runs
+      short of memory; it needs the paid plan (docs/backend/deployment.md). t3.small (x86_64) also needs an x86_64 AmiId
+      and amd64 images.
 ```
 
 This changes no resource and no parameter value. After merging, run stack-deploy; if it reports **No changes** (only a
@@ -421,6 +423,9 @@ docker inspect --format '{{.Name}} oom={{.State.OOMKilled}} restarts={{.RestartC
 free -m
 ```
 
+The host report at the end of every **sync-host** run prints the same numbers (with `oom_killed=` for `oom=`), so a
+sync-host run is enough; by hand it's `sudo bash /opt/nextshop/bin/report.sh`.
+
 It passes when every container shows `oom=false` and `restarts=0` and sits below 90% of its cap (a cgroup never lets a
 container exceed its cap, so "under the cap" means not pinned against it). Record the numbers in the B7 PR.
 
@@ -430,7 +435,7 @@ container exceed its cap, so "under the cap" means not pinned against it). Recor
 |---|---|---|
 | catalog-service or order-service above 100 MiB after e2e, or OOM-killed | That service: `mem_limit: 160m`, `--max-old-space-size=96` | 1952 MiB for one, 1984 MiB for both |
 | Swap keeps growing in `free -m` and pages slow down | Zones: `mem_limit: 224m`, `--max-old-space-size=140` | 1792 MiB (1856 MiB with both services at 160m) |
-| Still swapping after the zone trim | [Switch to t4g.medium](#switch-to-t4gmedium) | Unchanged |
+| Still swapping after the zone trim | [Switch to t4g.medium](#switch-to-t4gmedium), which needs the paid plan | Unchanged |
 
 The healthcheck's `node -e "fetch(...)"` starts a second V8 inside the container every 10 s. If a service sits close
 to its cap, busybox's `wget -q -T 4 -O /dev/null http://127.0.0.1:4000/readyz` (part of `node:24-alpine`; it exits 1
@@ -438,7 +443,12 @@ on a non-2xx answer) does the same check far more cheaply. Measure before switch
 
 ### Switch to t4g.medium
 
-The paid fallback: arm64 like the t4g.small, 4 GiB of RAM, the same AMI.
+The fallback: arm64 like the t4g.small, 4 GiB of RAM, the same AMI. Two things must be true first:
+
+- **The account is on the paid plan.** t4g.medium isn't Free Plan eligible: on a Free Plan account EC2 accepts only
+  t3.micro, t3.small, t4g.micro, t4g.small, c7i-flex.large and m7i-flex.large, so the update fails. Upgrade first
+  (Billing console → **Upgrade plan**); unused credits keep applying ([../aws-cost.md](../aws-cost.md#the-free-plan)).
+- **The B1b template is on `main`**, with `t4g.medium` in `InstanceType`'s `AllowedValues`.
 
 1. **CloudFormation → the `nextshop` stack → Update stack → Make a direct update → Replace existing template** →
    upload `aws/stack.yaml` from `main` → **Next**.
@@ -576,11 +586,8 @@ Needs step 2 done, B1 released, and B2 merged on catalog-service's `main` with C
 
 ```sh
 node scripts/set-repo-vars.mjs --only catalog-service --phase2
-gh workflow run deploy.yml -R dmitra088/nextshop-catalog-service --ref main
-sleep 10
-id=$(gh run list -R dmitra088/nextshop-catalog-service --workflow deploy.yml --limit 1 \
-  --json databaseId --jq '.[0].databaseId')
-gh run watch "$id" -R dmitra088/nextshop-catalog-service --exit-status
+url=$(gh workflow run deploy.yml -R dmitra088/nextshop-catalog-service --ref main 2>&1 | grep -o 'https://[^ ]*/actions/runs/[0-9]*')
+gh run watch "${url##*/}" -R dmitra088/nextshop-catalog-service --exit-status
 ```
 
 The first start creates the schema and runs the seed migration under `migrate()`'s lock, then turns healthy on
@@ -609,11 +616,8 @@ Needs B3 merged on order-service's `main` with CI green, including the two-user 
 
 ```sh
 node scripts/set-repo-vars.mjs --only order-service --phase2
-gh workflow run deploy.yml -R dmitra088/nextshop-order-service --ref main
-sleep 10
-id=$(gh run list -R dmitra088/nextshop-order-service --workflow deploy.yml --limit 1 \
-  --json databaseId --jq '.[0].databaseId')
-gh run watch "$id" -R dmitra088/nextshop-order-service --exit-status
+url=$(gh workflow run deploy.yml -R dmitra088/nextshop-order-service --ref main 2>&1 | grep -o 'https://[^ ]*/actions/runs/[0-9]*')
+gh run watch "${url##*/}" -R dmitra088/nextshop-order-service --exit-status
 ```
 
 Verify from your PC:
@@ -685,14 +689,13 @@ runs have appeared, so a late push event can't start a second deploy once the zo
 
 ```sh
 node scripts/set-repo-vars.mjs --only storefront,checkout,account,admin
+declare -A run
 for repo in storefront checkout account admin; do
-  gh workflow run deploy.yml -R "dmitra088/nextshop-$repo" --ref main
+  url=$(gh workflow run deploy.yml -R "dmitra088/nextshop-$repo" --ref main 2>&1 | grep -o 'https://[^ ]*/actions/runs/[0-9]*')
+  run[$repo]=${url##*/}
 done
-sleep 15
 for repo in storefront checkout account admin; do
-  id=$(gh run list -R "dmitra088/nextshop-$repo" --workflow deploy.yml --event workflow_dispatch --limit 1 \
-    --json databaseId --jq '.[0].databaseId')
-  gh run watch "$id" -R "dmitra088/nextshop-$repo" --exit-status || echo "FAILED: $repo"
+  gh run watch "${run[$repo]}" -R "dmitra088/nextshop-$repo" --exit-status || echo "FAILED: $repo"
 done
 ```
 
@@ -704,10 +707,8 @@ otherwise roll all four back (5.7).
 **5.5 Smoke.**
 
 ```sh
-gh workflow run smoke.yml -R dmitra088/nextshop-infra --ref main
-sleep 10
-id=$(gh run list -R dmitra088/nextshop-infra --workflow smoke.yml --limit 1 --json databaseId --jq '.[0].databaseId')
-gh run watch "$id" -R dmitra088/nextshop-infra --exit-status
+url=$(gh workflow run smoke.yml -R dmitra088/nextshop-infra --ref main 2>&1 | grep -o 'https://[^ ]*/actions/runs/[0-9]*')
+gh run watch "${url##*/}" -R dmitra088/nextshop-infra --exit-status
 ```
 
 Then, in a private browser window: the home page's "Popular right now" shows products, a product page has "Add to
@@ -936,8 +937,9 @@ The backend adds no AWS resources, so the monthly figures in [../aws-cost.md](..
 | EBS, CloudFront, data transfer | The same volumes; API requests stay far inside CloudFront's free tier | $0 |
 | GitHub Actions minutes (not AWS) | Two more repos deploy on every push (5–10 min each), the services' CI runs a Postgres container, and the cut-over builds four zones at once | within the 2,000 free minutes ([../runbooks.md](../runbooks.md#github-actions-minutes)) |
 
-**The t4g.medium fallback** is the one real cost: about $24–25 a month on demand in ap-south-1, twice the t4g.small.
-The t4g.small free trial (until 2026-12-31) doesn't cover it, so before 2027 the instance goes from $0 to about $24–25
-(paid from credits while they last), and from 2027 it costs about $12 more than the t4g.small. Either way the total
-passes the stack's $25 `MonthlyBudgetUsd` (the budget counts costs before credits), so raise the budget in the same
-stack update or expect the alerts.
+**The t4g.medium fallback** is the one real cost: $0.0224 an hour, about $16.35 a month on demand in ap-south-1,
+twice the t4g.small. It needs the paid plan, and the t4g.small free trial (until 2026-12-31) doesn't cover it: before
+2027 the instance goes from $0 to about $16.35 (paid from credits while they last), and from 2027 it costs about $8.18
+more than the t4g.small. Either way the stack comes to about $23 a month before tax, about $27 with 18% GST. That
+passes the budget's 80% alert ($20) even before tax, and with GST the $25 `MonthlyBudgetUsd` itself (the budget counts
+tax but not credits), so raise the budget in the same stack update or expect the alerts.

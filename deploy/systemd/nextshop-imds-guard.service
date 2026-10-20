@@ -1,0 +1,16 @@
+# Applies bin/imds-guard.sh just before Docker starts: iptables rules don't survive a reboot, and dockerd restarts the
+# containers before it reports ready, so running after Docker would leave them a window to reach the instance
+# metadata service. PartOf re-runs it when Docker restarts. bin/sync.sh installs this file as
+# /etc/systemd/system/nextshop-imds-guard.service and enables it.
+[Unit]
+Description=NextShop: only auth-service may reach the instance metadata service from a container
+Before=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/bash /opt/nextshop/bin/imds-guard.sh
+
+[Install]
+WantedBy=docker.service

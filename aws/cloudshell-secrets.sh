@@ -27,8 +27,16 @@ TMP=$(mktemp -d)
 chmod 700 "$TMP"
 trap 'rm -rf "$TMP"' EXIT
 
+# exists <name>: true when the parameter exists, false when SSM says it doesn't. Any other error (throttling, a missing
+# permission, a network blip) stops the script, so a re-run can never mistake an existing secret for a missing one
+# and replace it.
 exists() {
-  aws ssm get-parameter --region "$REGION" --name "$PREFIX/$1" --query Parameter.Name --output text >/dev/null 2>&1
+  local err
+  err=$(aws ssm get-parameter --region "$REGION" --name "$PREFIX/$1" --query Parameter.Name --output text 2>&1 >/dev/null) &&
+    return 0
+  case $err in *ParameterNotFound*) return 1 ;; esac
+  echo "  can't read $PREFIX/$1: $err" >&2
+  exit 1
 }
 
 # should_write <name> [<warning>]: true when the parameter is missing, or exists and --overwrite was given and the
@@ -97,13 +105,18 @@ generate auth-db-password "auth_user password (auth_db)" "openssl rand -hex 24"
 generate catalog-db-password "catalog_user password (catalog_db)" "openssl rand -hex 24"
 generate order-db-password "order_user password (order_db)" "openssl rand -hex 24"
 
-echo "Google sign-in (optional; blank leaves the Google button showing 'not configured'):"
+echo "Google sign-in (optional; a blank client ID leaves the Google button showing 'not configured'):"
 ask google-client-id "Google OAuth client ID" "Google OAuth client ID"
-ask google-client-secret "Google OAuth client secret" "Google OAuth client secret (hidden)" secret
+# auth-service refuses to start with only half of the pair, so a client ID makes the secret required.
+if exists google-client-id; then
+  ask google-client-secret "Google OAuth client secret" "Google OAuth client secret (hidden)" secret required
+else
+  echo "  skipped $PREFIX/google-client-secret (no client ID)"
+fi
 
-echo "Access and email:"
+echo "Access:"
 ask customer-allowlist "Emails allowed to sign up (CUSTOMER_EMAIL_ALLOWLIST)" \
-  "Comma-separated customer emails allowed to sign up (required)" plain required
-ask mail-from "Verified SES sender (MAIL_FROM)" "Sender address for reset email (the SES identity from the stack)"
+  "Comma-separated customer emails allowed to sign up, in lowercase (required)" plain required
 
+# The reset-email sender isn't asked for: the stack creates /nextshop/prod/mail-from from its MailFromAddress.
 echo "Done. Run the sync-host workflow (or the nextshop-sync document) so the host renders the new values."

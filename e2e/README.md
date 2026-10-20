@@ -44,6 +44,17 @@ It is deliberately not imported from web-kit, so drift between web-kit, the Cadd
 | `NEXTSHOP_MAIL_OUTBOX` | `services/auth-service/.mail/outbox.jsonl` | Where `readLatestResetLink()` reads mail. |
 | `E2E_SCREENSHOTS` | unset | `1` turns on `screenshots.spec.ts`: `E2E_SCREENSHOTS=1 npm run e2e -- tests/screenshots.spec.ts`. |
 
+## Against production
+
+```sh
+E2E_BASE_URL=https://dXXXX.cloudfront.net npm run e2e -- --project=desktop          # Git Bash
+$env:E2E_BASE_URL='https://dXXXX.cloudfront.net'; npm run e2e -- --project=desktop  # PowerShell
+```
+
+With no `E2E_*` accounts and `E2E_SCREENSHOTS` unset, only `routing.spec.ts` and `guards.spec.ts` run: page loads and
+GETs, with no sign-ups and no writes. Leave the account variables unset for production: `sessions.spec.ts` signs in
+repeatedly, which trips Better Auth's sign-in rate limit (3 per 10 seconds per address), and it writes session rows.
+
 ## Helpers (`tests/helpers.ts`)
 
 - `setTheme(page, "dark" | "light", { reload? })` sets the `nextshop-theme` cookie (call it before `page.goto`).

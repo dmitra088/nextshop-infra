@@ -14,7 +14,8 @@ param() { printf '%s' "${PARAM[$1]:-}"; }
 require() {
   local name
   for name in "$@"; do
-    [ -n "${PARAM[$name]:-}" ] || die "SSM parameter /nextshop/prod/$name is missing (see aws/cloudshell-secrets.sh)"
+    [ -n "${PARAM[$name]:-}" ] ||
+      die "SSM parameter /nextshop/prod/$name is missing (the stack creates public-url, origin-verify and mail-from; aws/cloudshell-secrets.sh the rest)"
   done
 }
 
@@ -69,12 +70,14 @@ main() {
     PARAM[${name#/nextshop/prod/}]=$value
   done <<<"$raw"
 
-  # auth-service refuses to start in production without an allowlist, so fail here with the clearer message.
-  require better-auth-secret postgres-password auth-db-password public-url origin-verify customer-allowlist
+  # auth-service refuses to start in production without an allowlist, without MAIL_FROM (it always gets
+  # MAIL_TRANSPORT=ses) or with half a Google client, so fail here with the clearer message.
+  require better-auth-secret postgres-password auth-db-password public-url origin-verify customer-allowlist mail-from
   [ "${#PARAM[better-auth-secret]}" -ge 32 ] || die "better-auth-secret must be at least 32 characters"
+  [ "${PARAM[google-client-id]:+set}" = "${PARAM[google-client-secret]:+set}" ] ||
+    die "set both google-client-id and google-client-secret, or neither (bash cloudshell-secrets.sh --overwrite)"
   local public_url=${PARAM[public-url]} auth_internal_url=http://auth-service:4000
   [[ $public_url == https://* ]] || log "warning: public-url ($public_url) is not https"
-  [ -n "$(param mail-from)" ] || log "warning: mail-from is empty, so password-reset email can't be sent"
 
   install -d -m 0700 "$ENV_DIR"
 

@@ -105,7 +105,7 @@ Server-only modules `import "server-only"`.
 |---|---|
 | `theme.css` | Tailwind v4 tokens (`@theme`), `dark` variant on `[data-theme=dark]`, component classes (`.page .btn .btn-primary .btn-secondary .btn-sm .input .field-label .card .stripes .label-mono .pop`) and its own `@source "./dist/**/*.js"`. Zone CSS is just `@import "tailwindcss"; @import "@dmitra088/nextshop-web-kit/theme.css";` |
 | `zones` | `Zone`, `Service`, `ZONES`, `SERVICES`, `DEFAULT_ZONE`, `ownerOf(path)`, `zoneOf(path)`, `isSameZone(href, zone)`, `isProtected(path)`, `isAdminPath(path)`, `safeNext(value, fallback)`, `loginHref(next?)`, `adminLoginHref(next?)`, `healthPath(zone)`, `currentZone()` |
-| `next-config` | `withZone(zone, config?)`: assetPrefix, `output:'standalone'`, `deploymentId: <zone>-<GIT_SHA>`, `serverActions.allowedOrigins` from `PUBLIC_URL`, small `cacheMaxMemorySize`, `images.unoptimized` for non-default zones, `env.NEXTSHOP_ZONE`, tracing root when the workspace is detected |
+| `next-config` | `withZone(zone, config?)`: assetPrefix, `output:'standalone'`, `deploymentId: <zone>-<GIT_SHA>`, `serverActions.allowedOrigins` from `PUBLIC_URL` at build time (production images have none and rely on Next's same-origin check with `X-Forwarded-Host`), small `cacheMaxMemorySize`, `images.unoptimized` for non-default zones, `env.NEXTSHOP_ZONE`, tracing root when the workspace is detected |
 | `proxy` | `createZoneProxy(zone)`: health passes; other owners' paths get a 404 `Not served by the <zone> zone.`; protected paths without a session cookie get a 307 to the right login with `?next=` |
 | `auth/roles` | `ADMIN_ROLES`, `hasAdminRole(role)` (comma-separated roles) |
 | `auth/client` | `authClient` (same-origin `createAuthClient` + `adminClient`), `useSession` |
