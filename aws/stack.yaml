@@ -59,8 +59,11 @@ Parameters:
       Generate one with: openssl rand -hex 32
   MailFromAddress:
     Type: String
-    AllowedPattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
-    Description: Sender for password-reset email. SES emails this address a verification link.
+    AllowedPattern: ^[^@\sA-Z]+@[^@\sA-Z]+\.[^@\sA-Z]+$
+    ConstraintDescription: must be an email address in lowercase (the SES send permission compares it exactly)
+    Description: >-
+      Sender for password-reset email, in lowercase. SES emails this address a verification link, and the stack
+      stores it as /nextshop/prod/mail-from.
   AlertEmail:
     Type: String
     AllowedPattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
@@ -287,6 +290,8 @@ Resources:
           # NextShop host bootstrap: runs once, on the instance's first boot. Log: /var/log/nextshop-bootstrap.log
           set -euxo pipefail
           exec > >(tee -a /var/log/nextshop-bootstrap.log) 2>&1
+          # The last step creates this marker; deploy/bin/sync.sh refuses to run without it (re-running starts over).
+          rm -f /var/lib/nextshop/bootstrap-complete
           COMPOSE_VERSION=v5.5.1
           COMPOSE_SHA256_aarch64=732e3a84c1a0f67256ce80bc2598a24546b10ca05f9faa97efceb1171ece2ef7
           COMPOSE_SHA256_x86_64=db1889184726840f75c4f9c001048430d4f25b3be3cb084d3ddd762bc0aed576
@@ -321,7 +326,7 @@ Resources:
             x86_64) SUM=$COMPOSE_SHA256_x86_64 ;;
             *) echo "unsupported architecture $ARCH"; exit 1 ;;
           esac
-          curl -fsSL --retry 5 -o /tmp/docker-compose "https://github.com/docker/compose/releases/download/$COMPOSE_VERSION/docker-compose-linux-$ARCH"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o /tmp/docker-compose "https://github.com/docker/compose/releases/download/$COMPOSE_VERSION/docker-compose-linux-$ARCH"
           echo "$SUM  /tmp/docker-compose" | sha256sum -c -
           install -D -m 0755 /tmp/docker-compose /usr/local/lib/docker/cli-plugins/docker-compose
           install -d /etc/docker
@@ -362,7 +367,10 @@ Resources:
           30 20 * * * root flock -n /run/nextshop-backup.lock bash /opt/nextshop/bin/backup.sh >> /var/log/nextshop-backup.log 2>&1
           CRON
           chmod 0644 /etc/cron.d/nextshop-backup
-          printf '/var/log/nextshop-*.log {\n  weekly\n  rotate 4\n  compress\n  missingok\n  notifempty\n}\n' > /etc/logrotate.d/nextshop
+          # Only the backup log grows; this bootstrap log is written once and kept whole for diagnosis.
+          printf '/var/log/nextshop-backup.log {\n  weekly\n  rotate 4\n  compress\n  missingok\n  notifempty\n}\n' > /etc/logrotate.d/nextshop
+          install -d -m 0755 /var/lib/nextshop
+          touch /var/lib/nextshop/bootstrap-complete
           echo "nextshop bootstrap complete"
 
   DataVolumeAttachment:
@@ -419,6 +427,8 @@ Resources:
           CachedMethods: [GET, HEAD]
           CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad # Managed-CachingDisabled
           OriginRequestPolicyId: 216adef6-5c7f-47e4-b989-5492eafa07d3 # Managed-AllViewer (keeps the public Host)
+          # HSTS, nosniff, X-Frame-Options SAMEORIGIN, Referrer-Policy strict-origin-when-cross-origin
+          ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03 # Managed-SecurityHeadersPolicy
         CacheBehaviors:
           - PathPattern: /_next/static/*
             TargetOriginId: host
@@ -427,6 +437,7 @@ Resources:
             CachedMethods: [GET, HEAD]
             Compress: true
             CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized
+            ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03 # Managed-SecurityHeadersPolicy
           - PathPattern: /*-static/_next/static/*
             TargetOriginId: host
             ViewerProtocolPolicy: redirect-to-https
@@ -434,6 +445,7 @@ Resources:
             CachedMethods: [GET, HEAD]
             Compress: true
             CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6 # Managed-CachingOptimized
+            ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03 # Managed-SecurityHeadersPolicy
         ViewerCertificate:
           CloudFrontDefaultCertificate: true
       Tags:
@@ -518,9 +530,11 @@ Resources:
         - { Key: App, Value: nextshop }
 
   # ---------------------------------------------------------------- backups (backups/), host files (deploy/), templates (cfn/)
+  # Kept when the stack is deleted (it holds the backups), but removed when the stack's first create fails and rolls
+  # back: it's still empty then, and a retry makes a new one anyway.
   Bucket:
     Type: AWS::S3::Bucket
-    DeletionPolicy: Retain
+    DeletionPolicy: RetainExceptOnCreate
     UpdateReplacePolicy: Retain
     Properties:
       VersioningConfiguration:
@@ -591,6 +605,16 @@ Resources:
       Type: String
       Value: !Ref OriginVerifySecret
       Description: X-Origin-Verify value Caddy expects from CloudFront
+
+  # The sender lives here, not in cloudshell-secrets.sh, so it always equals the SES identity and the instance role's
+  # ses:FromAddress condition (both use MailFromAddress). render-env.sh requires it.
+  MailFromParameter:
+    Type: AWS::SSM::Parameter
+    Properties:
+      Name: /nextshop/prod/mail-from
+      Type: String
+      Value: !Sub "NextShop <${MailFromAddress}>"
+      Description: Sender of password-reset email (MAIL_FROM)
 
   BucketParameter:
     Type: AWS::SSM::Parameter
@@ -861,9 +885,14 @@ Resources:
         - { Key: App, Value: nextshop }
 
   # What CloudFormation itself may do when stack-deploy updates this stack. Only CloudFormation can assume it and
-  # only the infra role (or an admin) can pass it.
+  # only the infra role (or an admin) can pass it. After the first stack-deploy, CloudFormation uses this role for
+  # every operation on the stack, deletion included, so it's kept when the stack is deleted (otherwise a delete would
+  # remove it halfway and fail): delete it by hand after the stack, and never rename it. A failed first create still
+  # removes it, so a retry doesn't trip over "nextshop-cfn-exec already exists".
   CfnExecutionRole:
     Type: AWS::IAM::Role
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
     Properties:
       RoleName: nextshop-cfn-exec
       Description: CloudFormation execution role for the nextshop stack
@@ -909,7 +938,13 @@ Resources:
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/nextshop-*
               - Sid: SsmMetadata
                 Effect: Allow
-                Action: [ssm:DescribeParameters, ssm:DescribeDocument, ssm:ListDocuments, ssm:ListTagsForResource]
+                Action:
+                  - ssm:DescribeParameters
+                  - ssm:DescribeDocument
+                  - ssm:ListDocuments
+                  - ssm:ListTagsForResource
+                  - ssm:DescribeAssociation # the AWS::EC2::Instance handler reads these on update and delete
+                  - ssm:ListAssociations
                 Resource: "*"
               - Sid: MailIdentity
                 Effect: Allow

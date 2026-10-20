@@ -1,6 +1,7 @@
 # Uploads deploy/ to s3://<bucket>/deploy/ and runs the nextshop-sync SSM document on the host
-# (deploy/bin/sync.sh: mirror the files, render env files from SSM, ensure the app databases, start Caddy and
-# Postgres). It never changes image tags. Runs on pushes to main that touch deploy/, or by hand.
+# (deploy/bin/sync.sh: check the first-boot setup, mirror the files, install the host units and the IMDS guard, render
+# env files from SSM, ensure the app databases, start Caddy and Postgres, print the host report). It never changes
+# image tags. Runs on pushes to main that touch deploy/, or by hand.
 name: sync-host
 
 on:
@@ -45,14 +46,14 @@ jobs:
             echo "aws=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.cfg.outputs.aws == 'true'
         with:
           persist-credentials: false
 
       - name: Configure AWS credentials (OIDC)
         if: steps.cfg.outputs.aws == 'true'
-        uses: aws-actions/configure-aws-credentials@v6
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
           role-to-assume: ${{ env.INFRA_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}

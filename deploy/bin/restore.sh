@@ -28,13 +28,16 @@ main() {
   fi
   case $target in
     latest)
+      # shellcheck disable=SC2016 # the backticks are a JMESPath literal (an empty list when there are no backups)
       key=$(aws s3api list-objects-v2 --bucket "$bucket" --prefix backups/ \
-        --query 'sort_by(Contents, &LastModified)[-1].Key' --output text)
+        --query 'sort_by(Contents || `[]`, &LastModified)[-1].Key' --output text)
       ;;
     backups/*) key=$target ;;
     *) key=backups/$target.sql.gz ;;
   esac
   [ -n "$key" ] && [ "$key" != None ] || die "no backups in s3://$bucket/backups/"
+  # Without this, a missing key surfaces as a confusing 403 from the download (S3 hides absent keys).
+  aws s3 ls "s3://$bucket/$key" >/dev/null || die "no backup at s3://$bucket/$key (run restore.sh alone to list them)"
 
   if [ "$confirm" != --yes ]; then
     local answer
@@ -50,6 +53,7 @@ main() {
   log "downloading s3://$bucket/$key"
   aws s3 cp "s3://$bucket/$key" "$workdir/dump.sql.gz" --only-show-errors
   gzip -t "$workdir/dump.sql.gz"
+  dump_complete "$workdir/dump.sql.gz" || die "s3://$bucket/$key is not a complete pg_dumpall dump; nothing was changed"
 
   local running=() service
   for service in auth-service catalog-service order-service; do

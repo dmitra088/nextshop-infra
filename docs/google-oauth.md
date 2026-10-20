@@ -49,7 +49,8 @@ CUSTOMER_EMAIL_ALLOWLIST=you@gmail.com,friend@example.com
 ```
 
 Restart `npm run dev`, open http://localhost:3000/login and choose Google. Without the two Google variables, the
-provider is switched off and the button says "not configured".
+provider is switched off and the button says "not configured". Set both or neither: auth-service refuses to start with
+only one.
 
 ## 4. Add production (after the stack exists)
 
@@ -68,8 +69,9 @@ When the CloudFormation stack is up, take the CloudFront domain from its outputs
 
 Keep the localhost entries: one client serves both environments. Changes can take a few minutes to apply.
 
-The production secret goes into SSM Parameter Store through `aws/cloudshell-secrets.sh` (never into the repo or the
-stack). See [deploy.md](deploy.md).
+The production client ID and secret go into SSM Parameter Store through `aws/cloudshell-secrets.sh` (never into the
+repo or the stack); once you give it a client ID, it requires the secret too. See [deploy.md](deploy.md). To change
+them later, follow [Rotating the client secret](#rotating-the-client-secret).
 
 ## Who can sign in: the allowlist, not Google
 
@@ -102,13 +104,19 @@ tester's Google email for an admin.
 | The console won't save the production URI ("must be added to the authorized domains list") | Add `dXXXX.cloudfront.net` under **Branding → Authorized domains** first. |
 | `/login`: "NextShop is invite-only right now." | The email isn't on `CUSTOMER_EMAIL_ALLOWLIST`. |
 | `/login`: "That email uses a password — sign in with email instead." | Expected: that email is a password account. |
-| The button says "not configured" | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` aren't in auth-service's env; restart it after adding them. |
-| Signed in at Google but back on `/login` with an error | Read auth-service's log (`docker compose logs auth-service` in production); state or cookie errors usually mean the site was opened on a different origin than `PUBLIC_URL`. |
+| The button says "not configured" | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` aren't in auth-service's env. Locally, add both to `.env` and restart `npm run dev`. In production a restart isn't enough: store both with `bash cloudshell-secrets.sh --overwrite`, run sync-host, then recreate auth-service ([runbooks.md](runbooks.md#rotate-the-google-client-secret)). Its startup log line `auth-service listening` then shows `"google":true`. |
+| Signed in at Google but back on `/login` with an error | Read auth-service's log (in production, `dc logs --tail 100 auth-service` in a host shell: [runbooks.md](runbooks.md#open-a-shell-on-the-host)); state or cookie errors usually mean the site was opened on a different origin than `PUBLIC_URL`. |
 
 ## Rotating the client secret
 
 1. In the client, choose **Add secret**. Google keeps both secrets valid.
-2. Store the new secret: `services/auth-service/.env` locally; in production update the SSM parameter (as
-   `aws/cloudshell-secrets.sh` created it) and redeploy auth-service so its env file is rendered again
-   ([runbooks.md](runbooks.md)).
-3. Check Google sign-in works, then disable and delete the old secret.
+2. Give auth-service the new secret:
+   - **Locally:** `GOOGLE_CLIENT_SECRET` in `services/auth-service/.env`, then restart `npm run dev`.
+   - **In production:** updating the SSM parameter changes nothing by itself, and neither does a restart. Store the
+     secret with `bash cloudshell-secrets.sh --overwrite`, run sync-host (it re-renders
+     `/srv/nextshop/env/auth-service.env`), then recreate auth-service so it reads the new file. The exact steps are in
+     [runbooks.md](runbooks.md#rotate-the-google-client-secret).
+3. **Disable** (don't delete) the old secret, wait a few minutes, and sign in with Google. If that works, auth-service
+   is using the new secret: delete the old one. If it fails, enable the old secret again and go through step 2.
+
+The same production steps apply to any change of the Google values, such as adding the client after launch.

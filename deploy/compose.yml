@@ -7,7 +7,17 @@
 #   deploy.sh writes the tags; an app that was never deployed has the placeholder tag "none".
 # - /srv/nextshop/env/<app>.env (0600) come from SSM via render-env.sh and hold only what each container needs.
 # - Memory caps: caddy 64m + postgres 384m + auth 192m + 4 zones x 256m = 1.6 GiB; phase2 adds 2 x 128m.
+# - Only auth-service (it sends mail through SES) may use the instance role. It has a fixed address, and
+#   bin/imds-guard.sh drops every other container's traffic to the instance metadata service (169.254.169.254).
 name: nextshop
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+          ip_range: 172.30.0.128/25 # addresses handed out automatically; the low half is for fixed ones
+          gateway: 172.30.0.1
 
 x-logging: &logging
   driver: local
@@ -38,6 +48,9 @@ x-zone: &zone
     HOSTNAME: 0.0.0.0
     PORT: "3000"
     NODE_OPTIONS: --max-old-space-size=160
+    # Next's standalone server keeps idle connections 5 s by default, but Caddy reuses them for up to 2 minutes; a
+    # connection the zone already closed turns a form POST into a 502. Outlast Caddy instead (auth-service does too).
+    KEEP_ALIVE_TIMEOUT: "130000"
   depends_on:
     auth-service:
       condition: service_healthy
@@ -72,6 +85,9 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - /srv/nextshop/caddy/data:/data
       - /srv/nextshop/caddy/config:/config
+    # Without raw sockets a compromised container can't forge auth-service's address to get past bin/imds-guard.sh.
+    cap_drop:
+      - NET_RAW
     mem_limit: 64m
     logging: *logging
 
@@ -84,6 +100,8 @@ services:
       - /srv/nextshop/pgdata:/var/lib/postgresql/data
       - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
       - ./postgres:/opt/nextshop-postgres:ro # ensure.sh, run by initdb and by every sync
+    cap_drop:
+      - NET_RAW # see caddy
     mem_limit: 384m
     stop_grace_period: 60s
     healthcheck:
@@ -99,6 +117,9 @@ services:
     <<: *node-app
     image: ${ECR_REGISTRY:?set ECR_REGISTRY in /srv/nextshop/images.env}/nextshop/auth-service:${AUTH_SERVICE_TAG:-none}
     env_file: /srv/nextshop/env/auth-service.env
+    networks:
+      default:
+        ipv4_address: 172.30.0.10 # the one container bin/imds-guard.sh lets through to the instance role
     environment:
       NODE_ENV: production
       PORT: "4000"

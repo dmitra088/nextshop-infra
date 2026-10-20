@@ -12,13 +12,19 @@ main() {
   require_data_volume
   take_lock 900 # don't dump while sync.sh is recreating postgres
 
-  local bucket key size
+  local bucket key tmp size
   bucket=$(nextshop_bucket)
   key="backups/$(date -u +%F).sql.gz"
-  log "backing up to s3://$bucket/$key"
-  compose exec -T postgres pg_dumpall --clean --if-exists --username postgres |
-    gzip -9 |
-    aws s3 cp - "s3://$bucket/$key" --only-show-errors
+  # Dump to a private temp file on the data volume first: streaming straight to S3 would upload a failed or truncated
+  # dump as today's backup, and "restore.sh latest" would then replay it.
+  tmp=$(mktemp "$NEXTSHOP_DATA/backup.XXXXXX")
+  # shellcheck disable=SC2064 # expand now: tmp is local to main
+  trap "rm -f '$tmp'" EXIT
+  log "dumping the cluster"
+  compose exec -T postgres pg_dumpall --clean --if-exists --username postgres | gzip -9 >"$tmp"
+  dump_complete "$tmp" || die "the dump is incomplete; nothing was uploaded"
+  log "uploading to s3://$bucket/$key"
+  aws s3 cp "$tmp" "s3://$bucket/$key" --only-show-errors
   size=$(aws s3api head-object --bucket "$bucket" --key "$key" --query ContentLength --output text)
   log "backup complete: $key ($size bytes)"
 }
