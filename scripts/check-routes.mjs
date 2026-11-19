@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-// Routes contract test (docs/contracts.md section 2): dev/Caddyfile and deploy/Caddyfile must route exactly the
+// Routes contract test (docs/contracts.md section 2): dev/Caddyfile, deploy/Caddyfile and deploy/Caddyfile.vps (the
+// gateway on a single VM, deploy/vps/README.md) must route exactly the
 // paths that ZONES / SERVICES in @dmitra088/nextshop-web-kit/zones give each app, to that app's upstream, and
 // nothing else. It checks the declared path matchers and then replays probe paths through Caddy's matching rules,
 // comparing the result with web-kit's own ownerOf(). Exits 1 with a list of differences.
 //
 //   node scripts/check-routes.mjs                      # web-kit from the workspace (build it first)
 //   WEB_KIT_DIR=<installed package> node scripts/check-routes.mjs
-//   node scripts/check-routes.mjs --dev=<Caddyfile> --deploy=<Caddyfile>
+//   node scripts/check-routes.mjs --dev=<Caddyfile> --deploy=<Caddyfile> --vps=<Caddyfile>
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -14,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = Object.fromEntries(
   process.argv.slice(2).map((arg) => {
-    const match = /^--(dev|deploy)=(.+)$/.exec(arg);
+    const match = /^--(dev|deploy|vps)=(.+)$/.exec(arg);
     if (!match) fail(`unknown argument ${arg}`);
     return [match[1], match[2]];
   }),
@@ -61,6 +62,15 @@ const ENVIRONMENTS = [
     serviceUpstream: (service) => `${service}:4000`,
     extras: [],
     originCheck: true,
+  },
+  {
+    // A single VM with no CloudFront in front: no origin secret, the same upstreams as deploy.
+    name: "vps",
+    file: args.vps ?? join(root, "deploy", "Caddyfile.vps"),
+    zoneUpstream: (zone) => `${zone}:3000`,
+    serviceUpstream: (service) => `${service}:4000`,
+    extras: [],
+    originCheck: false,
   },
 ];
 

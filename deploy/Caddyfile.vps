@@ -1,0 +1,79 @@
+# Production gateway on a VPS (NEXTSHOP_PLATFORM=vps; deploy/vps/README.md). Caddy faces the internet itself and
+# terminates TLS, with an automatic certificate for SITE_ADDRESS (from /srv/nextshop/env/caddy.env: public-url's host,
+# such as 140-245-254-0.sslip.io). It routes exactly like deploy/Caddyfile; infra CI checks both against web-kit's
+# ZONES / SERVICES with scripts/check-routes.mjs. Prefixes match by path segment: "/cart" and "/cart/*", never "/cart*".
+# admin is off, so a changed file needs a container restart (sync.sh recreates caddy when this file changes).
+{
+	admin off
+	servers {
+		# Only 80/tcp and 443/tcp are open on the VM, so don't advertise HTTP/3 (443/udp).
+		protocols h1 h2
+	}
+}
+
+# Proxy to one app. No proxy sits in front of Caddy here, so the client is the TCP peer: the apps get its address and
+# https, and anything a client sent in X-Forwarded-* is replaced, never passed through.
+(app) {
+	reverse_proxy {args[0]} {
+		# deploy.sh recreates one container at a time; keep retrying the dial while the new one starts instead of
+		# answering 502 straight away.
+		lb_try_duration 10s
+		lb_try_interval 250ms
+		header_up X-Forwarded-Proto https
+		header_up X-Forwarded-Host {host}
+		header_up X-Forwarded-For {remote_host}
+	}
+}
+
+# The bare IP address (or any other name that reaches port 80) goes to the real site. Caddy itself redirects
+# http://SITE_ADDRESS to https and answers the certificate checks on port 80.
+http:// {
+	redir https://{$SITE_ADDRESS}{uri} permanent
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	# What CloudFront's managed security-headers policy adds on AWS.
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options SAMEORIGIN
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+
+	# Services
+	@auth path /api/auth /api/auth/*
+	@catalog path /api/catalog /api/catalog/*
+	@orders path /api/orders /api/orders/*
+
+	# Zones (each owns its pages plus its own <zone>-static asset prefix)
+	@checkout path /cart /cart/* /checkout /checkout/* /order /order/* /checkout-static /checkout-static/*
+	@account path /account /account/* /account-static /account-static/*
+	@admin path /admin /admin/* /admin-static /admin-static/*
+
+	route {
+		handle @auth {
+			import app auth-service:4000
+		}
+		handle @catalog {
+			import app catalog-service:4000
+		}
+		handle @orders {
+			import app order-service:4000
+		}
+		handle @checkout {
+			import app checkout:3000
+		}
+		handle @account {
+			import app account:3000
+		}
+		handle @admin {
+			import app admin:3000
+		}
+		# Default zone: everything nobody else claims
+		handle {
+			import app storefront:3000
+		}
+	}
+}

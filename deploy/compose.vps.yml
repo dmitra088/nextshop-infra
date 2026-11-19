@@ -1,0 +1,31 @@
+# VPS mode (NEXTSHOP_PLATFORM=vps; deploy/vps/): one VM with its own public address, no CloudFront and no AWS.
+# bin/lib.sh's compose wrapper adds this file after compose.yml on such a host:
+# - Caddy publishes 80 and 443 and terminates TLS itself, for the host name in /srv/nextshop/env/caddy.env
+#   (SITE_ADDRESS, from public-url), with Caddyfile.vps. Its certificates live in /srv/nextshop/caddy/data.
+# - The app images are loaded from CI by bin/load-image.sh and never pulled: their registry name, nextshop.local,
+#   doesn't resolve, and pull_policy never makes compose fail instead of trying.
+# Needs Docker Compose 2.24.4 or later for !override.
+services:
+  caddy:
+    ports: !override
+      - "80:80"
+      - "443:443"
+    volumes: !override
+      - ./Caddyfile.vps:/etc/caddy/Caddyfile:ro
+      - /srv/nextshop/caddy/data:/data
+      - /srv/nextshop/caddy/config:/config
+
+  auth-service:
+    pull_policy: never
+  storefront:
+    pull_policy: never
+  checkout:
+    pull_policy: never
+  account:
+    pull_policy: never
+  admin:
+    pull_policy: never
+  catalog-service:
+    pull_policy: never
+  order-service:
+    pull_policy: never

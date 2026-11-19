@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Forced command for the deploy key on a VPS. deploy/vps/bootstrap.sh installs this as /usr/local/bin/nextshop-ci and
+# puts the key in nextshop-ci's authorized_keys with "restrict,command=...", so whatever GitHub Actions asks for, it
+# can only do one of these (deploy-app.yml):
+#   load <app> <tag>      stdin: a gzipped `docker save` of the app's image   ->  sudo bin/load-image.sh <app> <tag>
+#   deploy <app> <tag>                                                         ->  sudo bin/deploy.sh <app> <tag>
+# Both scripts validate the app and tag again.
+set -euo pipefail
+
+read -r -a words <<<"${SSH_ORIGINAL_COMMAND:-}"
+if [ "${#words[@]}" -ne 3 ]; then
+  echo "nextshop-ci: usage: load|deploy <app> <tag>" >&2
+  exit 2
+fi
+verb=${words[0]} app=${words[1]} tag=${words[2]}
+if ! [[ $app =~ ^[a-z][a-z-]{0,31}$ && $tag =~ ^sha-[0-9a-f]{40}$ ]]; then
+  echo "nextshop-ci: invalid app or tag" >&2
+  exit 2
+fi
+case $verb in
+  load) exec sudo -n /opt/nextshop/bin/load-image.sh "$app" "$tag" ;;
+  deploy) exec sudo -n /opt/nextshop/bin/deploy.sh "$app" "$tag" ;;
+  *)
+    echo "nextshop-ci: unknown command '$verb' (allowed: load, deploy)" >&2
+    exit 2
+    ;;
+esac

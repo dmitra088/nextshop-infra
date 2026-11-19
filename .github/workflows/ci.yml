@@ -42,7 +42,8 @@ jobs:
       - name: shellcheck
         run: |
           docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.11.0 -x \
-            deploy/bin/*.sh deploy/postgres/*.sh deploy/postgres/initdb/*.sh dev/postgres/initdb/*.sh aws/*.sh
+            deploy/bin/*.sh deploy/postgres/*.sh deploy/postgres/initdb/*.sh dev/postgres/initdb/*.sh aws/*.sh \
+            deploy/vps/*.sh deploy/vps/nextshop-ci
 
       - name: caddy validate
         run: |
@@ -50,6 +51,8 @@ jobs:
             caddy validate --config /etc/caddy/Caddyfile
           docker run --rm -e ORIGIN_VERIFY=ci-placeholder-origin-secret-0123456789 -v "$PWD/deploy:/etc/caddy:ro" \
             caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
+          docker run --rm -e SITE_ADDRESS=203-0-113-10.sslip.io -v "$PWD/deploy:/etc/caddy:ro" \
+            caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile.vps --adapter caddyfile
 
       - name: docker compose config
         run: |
@@ -61,6 +64,9 @@ jobs:
           printf 'ECR_REGISTRY=123456789012.dkr.ecr.ap-south-1.amazonaws.com\n' > "$RUNNER_TEMP/images.env"
           docker compose -p nextshop --project-directory deploy -f deploy/compose.yml \
             --env-file "$RUNNER_TEMP/images.env" --profile phase2 config --quiet
+          printf 'ECR_REGISTRY=nextshop.local\n' > "$RUNNER_TEMP/images-vps.env"
+          docker compose -p nextshop --project-directory deploy -f deploy/compose.yml -f deploy/compose.vps.yml \
+            --env-file "$RUNNER_TEMP/images-vps.env" --profile phase2 config --quiet
 
       - name: actionlint
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color

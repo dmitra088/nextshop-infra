@@ -1,5 +1,8 @@
 # Deploy to AWS
 
+> While the AWS account waits for CloudFront verification, the site runs on a single Oracle Cloud VM instead:
+> [deploy/vps/README.md](../deploy/vps/README.md). It ends with how to move to AWS.
+
 First-time setup of the production environment, then day-to-day deploys, rollbacks and a custom domain. Everything
 lives in one CloudFormation stack, **`nextshop`** (`aws/stack.yaml`), in **ap-south-1 (Mumbai)**. You create it once
 from the console; after that GitHub Actions updates it. No AWS CLI is needed on your PC: the few CLI steps run in

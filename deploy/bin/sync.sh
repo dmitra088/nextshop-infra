@@ -9,6 +9,8 @@
 #   7. print the host report (report.sh)
 # It never changes image tags; deploy.sh owns those. Run by the nextshop-sync SSM document, or by hand:
 #   sudo /opt/nextshop/bin/sync.sh
+# On a VPS (NEXTSHOP_PLATFORM=vps) step 2 is skipped: deploy/vps/push.sh copies the folder to /opt/nextshop/ over SSH
+# and then runs this script.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lib.sh"
@@ -22,6 +24,9 @@ require_bootstrap() {
   local log=/var/log/nextshop-bootstrap.log
   [ -f /var/lib/nextshop/bootstrap-complete ] && return 0
   tail -n 40 "$log" >&2 2>/dev/null || true
+  if [ -f /etc/nextshop/host.env ] && grep -qx 'NEXTSHOP_PLATFORM=vps' /etc/nextshop/host.env; then
+    die "the host setup didn't finish (above: the end of $log). Fix the cause and run deploy/vps/bootstrap.sh again (it's safe to repeat)"
+  fi
   die "the first-boot setup didn't finish (above: the end of $log). Fix the cause, then re-run it from Session Manager with \"sudo bash /var/lib/cloud/instance/scripts/part-001\" (it's safe to repeat) and run sync-host again"
 }
 
@@ -49,6 +54,11 @@ install_host_units() {
 # images.env must name the registry before compose can parse the project. Tags are deploy.sh's business.
 ensure_images_env() {
   [ -n "$(env_value ECR_REGISTRY "$IMAGES_ENV")" ] && return 0
+  if is_vps; then
+    set_env_value ECR_REGISTRY "$VPS_REGISTRY" "$IMAGES_ENV"
+    log "wrote ECR_REGISTRY=$VPS_REGISTRY to $IMAGES_ENV"
+    return 0
+  fi
   local account
   account=$(aws sts get-caller-identity --query Account --output text)
   set_env_value ECR_REGISTRY "$account.dkr.ecr.$AWS_REGION.amazonaws.com" "$IMAGES_ENV"
@@ -63,11 +73,17 @@ main() {
   mkdir -p "$NEXTSHOP_HOME" "$NEXTSHOP_DATA/pgdata" "$NEXTSHOP_DATA/caddy/data" "$NEXTSHOP_DATA/caddy/config"
   take_lock 900
 
-  local bucket caddy_before
-  bucket=$(nextshop_bucket)
-  caddy_before=$(file_hash "$NEXTSHOP_HOME/Caddyfile")
-  log "mirroring s3://$bucket/deploy/ to $NEXTSHOP_HOME/"
-  aws s3 sync "s3://$bucket/deploy/" "$NEXTSHOP_HOME/" --delete --exact-timestamps --only-show-errors
+  local bucket caddy_before caddyfile=$NEXTSHOP_HOME/Caddyfile
+  if is_vps; then
+    # push.sh has already replaced the folder; it saved the previous Caddyfile's hash for the comparison below.
+    caddyfile=$NEXTSHOP_HOME/Caddyfile.vps
+    caddy_before=$(cat "$NEXTSHOP_DATA/.caddyfile.sha256" 2>/dev/null || true)
+  else
+    bucket=$(nextshop_bucket)
+    caddy_before=$(file_hash "$caddyfile")
+    log "mirroring s3://$bucket/deploy/ to $NEXTSHOP_HOME/"
+    aws s3 sync "s3://$bucket/deploy/" "$NEXTSHOP_HOME/" --delete --exact-timestamps --only-show-errors
+  fi
   # S3 doesn't keep file modes.
   find "$NEXTSHOP_HOME" -type f -name '*.sh' -exec chmod 0755 {} +
   install_host_units
@@ -80,12 +96,13 @@ main() {
   log "ensuring app roles and databases"
   compose exec -T postgres bash /opt/nextshop-postgres/ensure.sh
 
-  if [ "$caddy_before" != "$(file_hash "$NEXTSHOP_HOME/Caddyfile")" ]; then
-    log "Caddyfile changed: recreating caddy"
+  if [ "$caddy_before" != "$(file_hash "$caddyfile")" ]; then
+    log "$(basename "$caddyfile") changed: recreating caddy"
     compose up --detach --force-recreate caddy
   else
     compose up --detach caddy
   fi
+  if is_vps; then file_hash "$caddyfile" >"$NEXTSHOP_DATA/.caddyfile.sha256"; fi
 
   docker image prune --force >/dev/null 2>&1 || true
   bash "$NEXTSHOP_HOME/bin/report.sh" || log "warning: the host report failed"

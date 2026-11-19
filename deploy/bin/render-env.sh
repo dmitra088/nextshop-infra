@@ -3,6 +3,10 @@
 # SecureStrings created by aws/cloudshell-secrets.sh plus the stack's plain parameters (public-url, origin-verify).
 # Each file holds only what that container needs: only auth-service sees BETTER_AUTH_SECRET and the Google secret.
 # sync.sh runs this; containers pick up changed files when compose recreates them.
+#
+# On a VPS (NEXTSHOP_PLATFORM=vps) the same names come from /etc/nextshop/secrets.env instead (name=value lines,
+# written by deploy/vps/secrets.sh), there's no origin secret or SES: Caddy gets its site address from public-url, and
+# auth-service logs its emails (MAIL_TRANSPORT=console), so password-reset links appear only in its container log.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lib.sh"
@@ -57,9 +61,7 @@ write_env() {
   log "$name.env: ${keys[*]:-(nothing)}"
 }
 
-main() {
-  load_host_env
-
+load_ssm() {
   local raw name value
   raw=$(aws ssm get-parameters-by-path --path /nextshop/prod/ --with-decryption \
     --query 'Parameters[].[Name,Value]' --output text)
@@ -69,18 +71,46 @@ main() {
     case $value in *"'"*) die "$name contains a single quote, which env files can't carry" ;; esac
     PARAM[${name#/nextshop/prod/}]=$value
   done <<<"$raw"
+}
 
-  # auth-service refuses to start in production without an allowlist, without MAIL_FROM (it always gets
-  # MAIL_TRANSPORT=ses) or with half a Google client, so fail here with the clearer message.
-  require better-auth-secret postgres-password auth-db-password public-url origin-verify customer-allowlist mail-from
+# The VPS counterpart of load_ssm: name=value lines, names as in SSM (better-auth-secret, public-url, ...).
+load_secrets_file() {
+  [ -f "$SECRETS_FILE" ] || die "$SECRETS_FILE is missing (run deploy/vps/secrets.sh on this host)"
+  [ "$(stat -c %a "$SECRETS_FILE")" = 600 ] || die "$SECRETS_FILE must be mode 0600"
+  local line name value
+  while IFS= read -r line || [ -n "$line" ]; do
+    case $line in '' | '#'*) continue ;; esac
+    name=${line%%=*}
+    value=${line#*=}
+    [[ $line == *=* && $name =~ ^[a-z0-9-]+$ ]] || die "$SECRETS_FILE has a line that isn't name=value"
+    case $value in *"'"*) die "$name in $SECRETS_FILE contains a single quote, which env files can't carry" ;; esac
+    PARAM[$name]=$value
+  done <"$SECRETS_FILE"
+}
+
+main() {
+  load_host_env
+  if is_vps; then load_secrets_file; else load_ssm; fi
+
+  # auth-service refuses to start in production without an allowlist, without MAIL_FROM when it sends through SES
+  # (MAIL_TRANSPORT=ses on AWS) or with half a Google client, so fail here with the clearer message.
+  require better-auth-secret postgres-password auth-db-password public-url customer-allowlist
+  if ! is_vps; then require origin-verify mail-from; fi
   [ "${#PARAM[better-auth-secret]}" -ge 32 ] || die "better-auth-secret must be at least 32 characters"
   [ "${PARAM[google-client-id]:+set}" = "${PARAM[google-client-secret]:+set}" ] ||
     die "set both google-client-id and google-client-secret, or neither (bash cloudshell-secrets.sh --overwrite)"
   local public_url=${PARAM[public-url]} auth_internal_url=http://auth-service:4000
-  [[ $public_url == https://* ]] || log "warning: public-url ($public_url) is not https"
+  if is_vps; then
+    # Caddy gets its certificate for this host name, and auth-service's cookies need https.
+    [[ $public_url =~ ^https://[a-z0-9.-]+$ ]] || die "public-url must be https://<host name> on a VPS, not '$public_url'"
+  else
+    [[ $public_url == https://* ]] || log "warning: public-url ($public_url) is not https"
+  fi
 
   install -d -m 0700 "$ENV_DIR"
 
+  local mail=("MAIL_TRANSPORT=ses" "AWS_REGION=${AWS_REGION:-}")
+  if is_vps; then mail=("MAIL_TRANSPORT=console"); fi
   write_env auth-service \
     "PUBLIC_URL=$public_url" \
     "BETTER_AUTH_SECRET=${PARAM[better-auth-secret]}" \
@@ -90,8 +120,7 @@ main() {
     "GOOGLE_CLIENT_SECRET=$(param google-client-secret)" \
     "CUSTOMER_EMAIL_ALLOWLIST=$(param customer-allowlist)" \
     "MAIL_FROM=$(param mail-from)" \
-    "MAIL_TRANSPORT=ses" \
-    "AWS_REGION=$AWS_REGION"
+    "${mail[@]}"
 
   local zone
   for zone in storefront checkout account admin; do
@@ -113,7 +142,11 @@ main() {
     "CATALOG_DB_PASSWORD=$(param catalog-db-password)" \
     "ORDER_DB_PASSWORD=$(param order-db-password)"
 
-  write_env caddy "ORIGIN_VERIFY=${PARAM[origin-verify]}"
+  if is_vps; then
+    write_env caddy "SITE_ADDRESS=${public_url#https://}"
+  else
+    write_env caddy "ORIGIN_VERIFY=${PARAM[origin-verify]}"
+  fi
 }
 
 main "$@"

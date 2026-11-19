@@ -5,6 +5,8 @@
 #   sudo /opt/nextshop/bin/deploy.sh <app> <tag>
 #
 # The nextshop-deploy SSM document passes the (already validated) values as SSM_app / SSM_tag; both are re-checked.
+# On a VPS (NEXTSHOP_PLATFORM=vps) nothing is pulled: CI streams the image in through bin/load-image.sh first, and
+# the forced command in deploy/vps/nextshop-ci passes app and tag as arguments.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lib.sh"
@@ -41,9 +43,14 @@ main() {
   local repository=$registry/nextshop/$app
 
   log "deploying $app $tag (previous: ${previous:-none})"
-  aws ecr get-login-password --region "$AWS_REGION" |
-    docker login --username AWS --password-stdin "$registry" >/dev/null
-  docker pull --quiet "$repository:$tag"
+  if is_vps; then
+    docker image inspect "$repository:$tag" >/dev/null 2>&1 ||
+      die "$repository:$tag isn't on this host; CI loads it through bin/load-image.sh before deploying"
+  else
+    aws ecr get-login-password --region "$AWS_REGION" |
+      docker login --username AWS --password-stdin "$registry" >/dev/null
+    docker pull --quiet "$repository:$tag"
+  fi
 
   set_env_value "$var" "$tag" "$IMAGES_ENV"
   if compose "${profile[@]}" up --detach --no-deps --wait --wait-timeout 180 "$app"; then

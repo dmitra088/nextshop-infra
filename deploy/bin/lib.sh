@@ -5,12 +5,23 @@
 #   /opt/nextshop/              copy of the repo's deploy/ folder (sync.sh mirrors s3://<bucket>/deploy/ here)
 #   /srv/nextshop/              the data volume: pgdata/, caddy/, env/ (0700), images.env, .deploy.lock
 #   /etc/nextshop/host.env      AWS_REGION, NEXTSHOP_BUCKET (written by the instance user-data)
+#
+# NEXTSHOP_PLATFORM (in host.env) picks the kind of host:
+#   aws (the default)  the EC2 instance behind CloudFront: SSM secrets, ECR images, S3 backups.
+#   vps                one VM with its own public address and no AWS (an Oracle Cloud VM, say; deploy/vps/): Caddy
+#                      terminates TLS itself (compose.vps.yml, Caddyfile.vps), secrets come from
+#                      /etc/nextshop/secrets.env, CI streams images in (bin/load-image.sh), and backups stay on the
+#                      host. /srv/nextshop is a plain directory on the boot disk there.
 
 NEXTSHOP_HOME=${NEXTSHOP_HOME:-/opt/nextshop}
 NEXTSHOP_DATA=${NEXTSHOP_DATA:-/srv/nextshop}
 IMAGES_ENV=$NEXTSHOP_DATA/images.env
 ENV_DIR=$NEXTSHOP_DATA/env
 LOCK_FILE=$NEXTSHOP_DATA/.deploy.lock
+SECRETS_FILE=${SECRETS_FILE:-/etc/nextshop/secrets.env}
+BACKUP_DIR=$NEXTSHOP_DATA/backups
+# The registry name images carry on a VPS. It never resolves, so a missing image can't be pulled from anywhere.
+VPS_REGISTRY=nextshop.local
 APPS=(storefront checkout account admin auth-service catalog-service order-service)
 PHASE2_APPS=(catalog-service order-service)
 
@@ -30,7 +41,10 @@ in_list() { # in_list <word> <list...>
   return 1
 }
 
-# AWS_REGION and NEXTSHOP_BUCKET from /etc/nextshop/host.env; the region falls back to instance metadata (IMDSv2).
+is_vps() { [ "${NEXTSHOP_PLATFORM:-aws}" = vps ]; }
+
+# NEXTSHOP_PLATFORM, AWS_REGION and NEXTSHOP_BUCKET from /etc/nextshop/host.env; on AWS the region falls back to
+# instance metadata (IMDSv2).
 load_host_env() {
   if [ -r /etc/nextshop/host.env ]; then
     set -a
@@ -38,6 +52,12 @@ load_host_env() {
     . /etc/nextshop/host.env
     set +a
   fi
+  case ${NEXTSHOP_PLATFORM:=aws} in
+    aws | vps) ;;
+    *) die "NEXTSHOP_PLATFORM in /etc/nextshop/host.env must be aws or vps, not '$NEXTSHOP_PLATFORM'" ;;
+  esac
+  export NEXTSHOP_PLATFORM
+  if is_vps; then return 0; fi
   if [ -z "${AWS_REGION:-}" ]; then
     local token
     token=$(curl -fsS -m 2 -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' \
@@ -49,8 +69,12 @@ load_host_env() {
 }
 
 # The data volume is mounted with nofail; without this check a failed mount would put a fresh database on the
-# root disk.
+# root disk. A VPS has no separate volume: /srv/nextshop lives on its boot disk.
 require_data_volume() {
+  if is_vps; then
+    [ -d "$NEXTSHOP_DATA" ] || die "$NEXTSHOP_DATA is missing (run deploy/vps/bootstrap.sh on this host)"
+    return 0
+  fi
   if [ "${NEXTSHOP_ALLOW_UNMOUNTED:-}" != 1 ] && ! mountpoint -q "$NEXTSHOP_DATA"; then
     die "$NEXTSHOP_DATA is not a mounted volume (check /etc/fstab and the EBS attachment)"
   fi
@@ -65,8 +89,10 @@ nextshop_bucket() {
 }
 
 compose() {
-  docker compose --project-name nextshop --project-directory "$NEXTSHOP_HOME" \
-    --file "$NEXTSHOP_HOME/compose.yml" --env-file "$IMAGES_ENV" "$@"
+  local files=(--file "$NEXTSHOP_HOME/compose.yml")
+  if is_vps; then files+=(--file "$NEXTSHOP_HOME/compose.vps.yml"); fi
+  docker compose --project-name nextshop --project-directory "$NEXTSHOP_HOME" "${files[@]}" \
+    --env-file "$IMAGES_ENV" "$@"
 }
 
 # One host-wide lock shared by deploy.sh, sync.sh, backup.sh and restore.sh. The fd stays open until the script exits.

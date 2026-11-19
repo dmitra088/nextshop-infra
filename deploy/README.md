@@ -21,6 +21,7 @@ settings that may change live here and reach the host with the next sync.
 | `systemd/docker-nextshop-data.conf` | Docker drop-in, `RequiresMountsFor=/srv/nextshop`: Docker never starts without the data volume, so after a reboot with a late mount Postgres can't initialise an empty cluster on the root disk |
 | `postgres/ensure.sh` | Idempotent: creates the app roles and databases (each owned by its role) and syncs their passwords |
 | `postgres/initdb/01-init.sh` | Runs `ensure.sh` the first time Postgres starts on an empty data directory |
+| `compose.vps.yml`, `Caddyfile.vps`, `bin/load-image.sh`, `vps/` | Only for a single VM without AWS (`NEXTSHOP_PLATFORM=vps` in `/etc/nextshop/host.env`): Caddy terminates TLS itself, secrets come from `/etc/nextshop/secrets.env`, CI streams images in over SSH. See [vps/README.md](vps/README.md) |
 
 ## Host layout
 

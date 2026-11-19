@@ -30,7 +30,11 @@ main() {
   fi
 
   section "disks"
-  findmnt -n -o TARGET,SOURCE,FSTYPE "$NEXTSHOP_DATA" || echo "$NEXTSHOP_DATA is NOT mounted"
+  if is_vps; then
+    echo "$NEXTSHOP_DATA is on the boot disk (VPS)"
+  else
+    findmnt -n -o TARGET,SOURCE,FSTYPE "$NEXTSHOP_DATA" || echo "$NEXTSHOP_DATA is NOT mounted"
+  fi
   df -h / "$NEXTSHOP_DATA"
   printf 'docker waits for: %s\n' "$(systemctl show docker --property RequiresMountsFor --value)"
 
@@ -56,7 +60,12 @@ main() {
   probe_imds auth-service
 
   section "latest backups"
-  aws s3 ls "s3://$(nextshop_bucket)/backups/" 2>/dev/null | tail -n 3 || echo "none yet"
+  if is_vps; then
+    find "$BACKUP_DIR" -maxdepth 1 -type f -name '*.sql.gz' -printf '%TY-%Tm-%Td %TH:%TM  %s bytes  %f\n' 2>/dev/null |
+      sort | tail -n 3 | grep . || echo "none yet"
+  else
+    aws s3 ls "s3://$(nextshop_bucket)/backups/" 2>/dev/null | tail -n 3 || echo "none yet"
+  fi
 }
 
 main "$@"
