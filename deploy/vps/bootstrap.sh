@@ -108,7 +108,7 @@ main() {
   log "bootstrap of $(hostname) ($(uname -m), $PRETTY_NAME)"
   log "installing base packages"
   apt-get update -q
-  DEBIAN_FRONTEND=noninteractive apt-get install -y -q ca-certificates curl cron gzip python3 skopeo iptables
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -q ca-certificates curl cron gzip python3 rsync skopeo iptables
 
   # The firewall first, so the saved rules never contain Docker's.
   open_port 80

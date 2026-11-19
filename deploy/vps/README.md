@@ -36,7 +36,7 @@ trial credits, and Oracle stops it when the trial ends unless the account is upg
 | `bootstrap.sh` | One-time host setup, safe to repeat: Docker Engine + Compose plugin + skopeo, opens 80/443 in the host firewall (OCI's Ubuntu images reject everything but SSH), the `/srv/nextshop` layout, `host.env`, the 02:00 IST backup cron, and the `nextshop-ci` user (forced command + sudoers for `load-image.sh` and `deploy.sh` only) |
 | `nextshop-ci` | The deploy key's forced command: `load <app> <tag>` or `deploy <app> <tag>`, nothing else |
 | `secrets.sh` | Writes `/etc/nextshop/secrets.env`: generates the Better Auth secret and the database passwords on the host (never shown), sets `public-url` and `customer-allowlist` from its flags, keeps existing values |
-| `push.sh` | From your PC: copies `deploy/` to `/opt/nextshop/` (root-owned, replaced whole), optionally runs `bootstrap.sh` and `secrets.sh`, then `bin/sync.sh` |
+| `push.sh` | From your PC: brings `/opt/nextshop/` in line with `deploy/` (root-owned; rsync in place, because running containers bind-mount folders from it), optionally runs `bootstrap.sh` and `secrets.sh`, then `bin/sync.sh` |
 
 ## Set up a VM (what was done for the Oracle VM)
 

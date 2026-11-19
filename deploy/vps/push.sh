@@ -7,9 +7,9 @@
 #   deploy/vps/push.sh --bootstrap --ci-key ~/.ssh/nextshop_ci.pub \
 #     --public-url https://140-245-254-0.sslip.io --allowlist you@example.com    # the first time (safe to repeat)
 #
-# NEXTSHOP_VPS_KEY picks the SSH key (default ~/.ssh/nextshop_oracle). /opt/nextshop/ is replaced whole and owned by
-# root; the data in /srv/nextshop/ and /etc/nextshop/ is only touched by the scripts it runs (bootstrap.sh,
-# secrets.sh, sync.sh). This is the VPS counterpart of the sync-host workflow.
+# NEXTSHOP_VPS_KEY picks the SSH key (default ~/.ssh/nextshop_oracle). /opt/nextshop/ is brought in line with deploy/
+# (rsync --delete, in place) and owned by root; the data in /srv/nextshop/ and /etc/nextshop/ is only touched by the
+# scripts it runs (bootstrap.sh, secrets.sh, sync.sh). This is the VPS counterpart of the sync-host workflow.
 set -euo pipefail
 
 usage() {
@@ -43,17 +43,19 @@ tar -C "$root/deploy" -czf - . | "${ssh_cmd[@]}" 'umask 077; cat >/tmp/nextshop-
 "${ssh_cmd[@]}" 'sudo bash -s' <<'REMOTE'
 set -euo pipefail
 new=/opt/nextshop.new
-rm -rf "$new" /opt/nextshop.old
-install -d -m 0755 "$new"
+rm -rf "$new"
+install -d -m 0755 "$new" /opt/nextshop
 tar --no-same-owner -xzf /tmp/nextshop-deploy.tgz -C "$new"
 rm -f /tmp/nextshop-deploy.tgz
 chown -R root:root "$new"
 chmod -R go-w "$new"
 find "$new" -type f -name '*.sh' -exec chmod 0755 {} +
 chmod 0755 "$new/vps/nextshop-ci"
-if [ -d /opt/nextshop ]; then mv /opt/nextshop /opt/nextshop.old; fi
-mv "$new" /opt/nextshop
-rm -rf /opt/nextshop.old
+# Update in place, never swap the folder: running containers bind-mount folders from it (postgres/), and a swapped
+# folder would leave them looking at the deleted one. --checksum leaves unchanged files (and their inodes) alone.
+command -v rsync >/dev/null || { apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q rsync; }
+rsync -a --delete --checksum "$new/" /opt/nextshop/
+rm -rf "$new"
 # Keep the deploy key's forced command in step with the repo once bootstrap.sh has installed it.
 if [ -f /usr/local/bin/nextshop-ci ]; then install -m 0755 /opt/nextshop/vps/nextshop-ci /usr/local/bin/nextshop-ci; fi
 echo "push.sh: /opt/nextshop updated"

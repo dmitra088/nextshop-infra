@@ -7,8 +7,10 @@
 # The image is stored as nextshop.local/nextshop/<app>:<tag>, a name built here from the validated arguments, whatever
 # names the archive itself carries: skopeo copies the archive's one image into Docker under that name. So the deploy
 # key can add app images but can't replace any other image on the host (postgres, caddy). The archive lands in a
-# private temp file first, capped in size, and its CPU architecture must match the host's. No host lock: deploy.sh
-# takes it, and CI runs one app's load and deploy one after the other.
+# private temp file first, capped in size, and its CPU architecture must match the host's. Receiving needs no lock, so
+# several apps can stream at once; handing the image to Docker takes the host lock, because Docker's image store
+# can't ingest an image while another script (deploy.sh after a rollout) prunes images: the load fails with
+# "lease does not exist".
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lib.sh"
@@ -53,6 +55,7 @@ main() {
   want=$(host_arch)
   [ "$arch" = "$want" ] || die "the image is built for $arch but this host is $want (set VPS_PLATFORM in deploy-app.yml)"
 
+  take_lock 900
   skopeo copy --quiet "docker-archive:$tmp" "docker-daemon:$ref"
   log "loaded $ref ($arch, $((size / 1024 / 1024)) MiB uncompressed)"
 }
