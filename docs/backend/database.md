@@ -1650,12 +1650,13 @@ Production, CI, e2e and every fresh local volume get the same catalog from one c
 migration. web-kit isn't a runtime dependency of catalog-service, and nobody runs a seed process by hand.
 
 **Generating it (once, in B2).** `services/catalog-service/scripts/generate-seed.mjs` is plain Node ESM, not compiled,
-with no dependencies, and kept out of the image (`scripts` goes into `.dockerignore`). It loads `commerce/taxonomy.js`,
-`commerce/catalog.js` and `commerce/catalog-query.js` from the **published** web-kit 0.1.0 (`WEB_KIT_DIR`), never from
-the workspace copy, which loses its product data in B4. Besides the seed SQL it writes
-`test/fixtures/catalog-parity.json`, the parity test's expected results, computed with web-kit 0.1.0's own
-`runCatalogQuery`, `searchCatalog` and `productsUnder` ([execution-plan.md](execution-plan.md#b2-catalog-service)). Run
-it once from the workspace root (Git Bash, `NODE_AUTH_TOKEN` set) and commit both outputs and the script:
+with no dependencies, and kept out of the image (`scripts` goes into `.dockerignore`). It loads `commerce/taxonomy.js`
+and `commerce/catalog.js` (the data, and `productsUnder`), plus `commerce/catalog-query.js` (`runCatalogQuery` and
+`searchCatalog`, for the parity fixture), from the **published** web-kit 0.1.0 (`WEB_KIT_DIR`), never from the workspace
+copy, which loses its product data in B4. Besides the seed SQL it writes `test/fixtures/catalog-parity.json`, the
+parity test's expected results, computed with those web-kit 0.1.0 functions
+([execution-plan.md](execution-plan.md#b2-catalog-service)). Run it once from the workspace root (Git Bash,
+`NODE_AUTH_TOKEN` set) and commit both outputs and the script:
 
 ```sh
 npm exec -w services/catalog-service -- drizzle-kit generate --custom --name=seed-catalog
@@ -1856,11 +1857,11 @@ nothing needed migrating from them.
 | no reservations | `stock_reservations`, `stock_reservation_items` |
 | no search support | the `product_search` view |
 
-The draft query in `products.repository.ts` changes with it: `ilike` on name and brand becomes per-term `strpos` on
-`product_search.search_text`; the `path` array slice becomes slug equality; `arrayOverlaps(path, types)` becomes
-`subcategory_slug = ANY($types)`; `min` and `max` arrive in cents (no `* 100`); `relevance` sorts by "name contains q"
-then id, not by `review_count`; `newest` sorts by `id DESC`, not `created_at`; and `PAGE_SIZE` becomes the `pageSize`
-parameter (default 12, at most 48, admin 200).
+The draft query in `products.repository.ts` changed with it: `ilike` on name and brand became per-term `strpos` on
+`product_search.search_text`; the `path` array slice became slug equality; `arrayOverlaps(path, types)` became
+`subcategory_slug = ANY($types)`; `relevance` sorts by "name contains q" then id, not by `review_count`; and `newest`
+sorts by `id DESC`, not `created_at`. B2's reads slice does the rest with api.md's request schema: `min` and `max`
+arrive in cents (no `* 100`), and `PAGE_SIZE` becomes the `pageSize` parameter (default 12, at most 48, admin 200).
 
 **order-service**
 
@@ -1882,8 +1883,8 @@ parameter (default 12, at most 48, admin 200).
 | `order_items_order_idx (order_id)` | dropped: `order_items_order_position_unique` leads with `order_id` |
 | — | new: `cart_items`, `wishlist_items`, `addresses`, `order_events`, `returns`, `return_events`, `return_number_seq` |
 
-The draft code that reads the schema changes with it. `orders.schema.ts` imports `ORDER_STATUSES` for a status filter
-on `GET /api/orders`, which now takes only `page` and `pageSize` ([api.md](api.md)); the admin list's status filter
-uses `z.enum(VISIBLE_ORDER_STATUSES)` from `src/db/statuses.ts`. `orders.repository.ts`'s draft history query needs
-the visible-status condition and the `placed_at DESC, order_number DESC` order. Keep `relations()` and extend it to the
-new tables.
+The draft code that reads the schema changed with it: `orders.schema.ts`'s draft status filter takes
+`z.enum(VISIBLE_ORDER_STATUSES)` from `src/db/statuses.ts`, `orders.repository.ts`'s draft history query has the
+visible-status condition and the `placed_at DESC, order_number DESC` order, and `relations()` covers the new tables.
+In B3, `GET /api/orders` takes only `page` and `pageSize` ([api.md](api.md)), and the status filter belongs to the
+admin list.

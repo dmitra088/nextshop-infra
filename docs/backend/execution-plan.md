@@ -284,7 +284,8 @@ database.md's "Running migrations at startup" and "Out-of-order guard".
    one service to another, with a per-call timeout override, `redirect: "manual"`, and the caller's request id
    (`req.id` from `httpLogger`) forwarded as `X-Request-Id`. It sends `X-Internal-Token` only when the path starts with
    `/internal/` and never sends `Cookie`. It resolves `{ status, body }` for 2xx to 4xx answers and throws
-   `ServiceUnavailableError` (exported; the same meaning as web-kit's) on a network error, a timeout or a 5xx.
+   `ServiceUnavailableError` (exported; the same meaning as the class web-kit 0.2.0 adds,
+   [integration.md](integration.md)) on a network error, a timeout or a 5xx.
 7. **Pagination** (`src/pagination.ts`):
    - `pageQuery(maxPageSize: 48 | 200)` returns the zod fields `page` (default 1) and `pageSize` (default 12, at most
      `maxPageSize`) to spread into a route's query schema, as api.md shows; an out-of-range `pageSize` is a 400;
@@ -440,8 +441,10 @@ Read first: api.md's middleware order, catalog endpoints and internal reservatio
 6. **Seed migration and parity fixture**, exactly as database.md's
    [catalog seed migration](database.md#the-catalog-seed-migration) specifies. Write
    `services/catalog-service/scripts/generate-seed.mjs`: plain Node ESM, no dependencies, kept out of the image. It
-   loads `commerce/taxonomy.js`, `commerce/catalog.js` and `commerce/catalog-query.js` from the **published** web-kit
-   0.1.0 (`WEB_KIT_DIR`), never from the workspace copy, which loses its product data in B4. It writes two files:
+   loads `commerce/taxonomy.js` and `commerce/catalog.js` (the data and `productsUnder`), plus
+   `commerce/catalog-query.js` for the parity fixture (`runCatalogQuery`, `searchCatalog`), from the **published**
+   web-kit 0.1.0 (`WEB_KIT_DIR`), never from the workspace copy, which loses its product data in B4. It writes two
+   files:
    - the seed SQL into `migrations/0001_seed-catalog.sql`: the fixed-id tables with `OVERRIDING SYSTEM VALUE`, then a
      `setval` per identity table, and database.md's stock values;
    - the parity fixture `test/fixtures/catalog-parity.json`, built with web-kit 0.1.0's own `runCatalogQuery`,
@@ -451,7 +454,8 @@ Read first: api.md's middleware order, catalog endpoints and internal reservatio
        `result.base`). They cover every sort with and without `q`; `headphone` and `headphones`; a multi-term `q`;
        `q=s`; `q=_` and `q=%`; a `q` that matches nothing; `path` at all three depths; several `type` values;
        fractional `min` and `max`; `rating`; `deals`; combinations; page 2; and a page past the end;
-     - the popular list (the 8 most-reviewed products, as the home page sorts them);
+     - the popular list (the 8 most-reviewed products, as the home page sorts them: storefront's `app/(shop)/page.tsx`
+       does `[...products].sort((a, b) => b.reviews - a.reviews).slice(0, 8)`; web-kit has no function for it);
      - the department, category and subcategory counts (`productsUnder`), and the refine counts per department for at
        least 5 queries (`searchCatalog`).
 

@@ -1250,16 +1250,18 @@ Archived products are restocked like any other. Release never fails because of a
 
 ### Changes from the catalog-service skeleton
 
-The skeleton in `services/catalog-service` has draft code that this design replaces:
+The skeleton in `services/catalog-service` had draft code that this design replaces. The schema commit (ca4f207) did
+part of it; B2's reads slice does the rest:
 
-- `products.schema.ts` `listProductsQuery`: `types` becomes the repeatable `type`; `min` and `max` become integer
-  cents (the draft repository multiplies dollars by 100); `page` loses its 1000 cap because pages clamp; `pageSize` and
-  the `reviews` sort are added; `deals` becomes `"0" | "1"`.
-- `products.repository.ts`: the `ilike` search and `likeLiteral` give way to the `strpos` term match over
-  `product_search`; the `ORDER` map changes (`relevance` sorted by `review_count` becomes the name match then `id`;
-  `newest` by `created_at` becomes `id DESC`), and every sort gains its `id` tie-break.
-- `db/schema.ts`: the text `id`, `path` array and `colours` jsonb columns become an integer identity, `category_id`,
-  `product_colours` and the view ([database.md](database.md)).
+- `db/schema.ts` (done): the text `id`, `path` array and `colours` jsonb columns became an integer identity,
+  `category_id`, `product_colours` and the view ([database.md](database.md)).
+- `products.repository.ts` (partly done): the `ilike` search and `likeLiteral` gave way to the `strpos` term match over
+  `product_search`; `relevance` sorts by the name match then `id`, `newest` by `id DESC`, and every sort ends in its
+  `id` tie-break. Still to do: `min` and `max` arrive in cents (the draft multiplies dollars by 100), and the fixed
+  `PAGE_SIZE` becomes the `pageSize` parameter.
+- `products.schema.ts` `listProductsQuery` (to do): `types` becomes the repeatable `type`; `min` and `max` become
+  integer cents; `page` loses its 1000 cap because pages clamp; `pageSize` and the `reviews` sort are added; `deals`
+  becomes `"0" | "1"`.
 - `ProductsService.list` stops answering 501, and the skeleton's 501 test goes.
 
 ## order-service
@@ -2598,14 +2600,15 @@ The admin overview combines this with `GET /api/catalog/admin/stats` and auth-se
 
 ### Changes from the order-service skeleton
 
-The skeleton in `services/order-service` has draft code that this design replaces:
+The skeleton in `services/order-service` had draft code that this design replaces. The schema commit (0257fbc) did
+the schema; B3 does the rest:
 
-- `GET /api/orders` takes `page` and `pageSize` instead of `limit` (max 50) and `status`, and answers `Page<Order>`
-  instead of `{ orders }`.
+- `db/schema.ts` (done): the text `id` (the order number) became a UUID `id` plus `order_number` from
+  `order_number_seq`; the `order_status` pgEnum became text with a CHECK; `delivery_date` became `estimated_delivery`
+  plus the status timestamps; the `ship_to` jsonb and the `payment` display text became columns (`payment_method`,
+  `payment_last4`); `order_items` ids became UUIDs, because the API exposes them ([database.md](database.md)).
+- `GET /api/orders` takes `page` and `pageSize` instead of the draft's `limit` (max 50) and `status`, and answers
+  `Page<Order>` instead of `{ orders }`.
 - `orders.routes.ts` mounts `requireUser` on everything. Phase 2 mounts the public routes (`POST /cart/price`,
   `POST /track`) before the user router and the admin router separately.
-- `db/schema.ts`: the text `id` (the order number) becomes a UUID `id` plus `order_number` from `order_number_seq`; the
-  `order_status` pgEnum becomes text with a CHECK; `delivery_date` becomes `estimated_delivery` plus the status
-  timestamps; the `ship_to` jsonb and the `payment` display text become columns (`payment_method`, `payment_last4`);
-  `order_items` ids become UUIDs, because the API exposes them ([database.md](database.md)).
 - `OrdersService.listForUser` stops answering 501, and the skeleton's 501 test goes.
