@@ -25,6 +25,8 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "admin:create": "npm run admin:create -w services/auth-service --",
+    "db:migrate": "npm run db:migrate -w services/catalog-service && npm run db:migrate -w services/order-service",
+    "db:mock": "node scripts/mock-data.mjs",
     "lock-sync": "node scripts/lock-sync.mjs",
     "e2e": "playwright test -c e2e/playwright.config.ts",
     "format": "prettier --write ."

@@ -1457,6 +1457,12 @@ npm run db:generate -w services/order-service -- --custom --name=backfill-ship-s
   ([Seed data](#seed-data)). Delete `migrations/.gitkeep` with the first one.
 - **Never edit a migration once it's merged to `main`**; write a new one. Never run `drizzle-kit push` or `migrate`
   against production; production applies migrations only at service startup.
+- Locally, `npm run db:migrate` at the workspace root applies both services' pending migrations to the dev container
+  (each service's `db:migrate` is `drizzle-kit migrate`, which records them in the same `drizzle.__drizzle_migrations`
+  table as the startup migrator). It has no [out-of-order guard](#out-of-order-guard): an unapplied migration whose
+  journal `when` is older than the newest applied one (say, on a branch you switch back to after applying another
+  branch's newer migration) is skipped, and it still prints `migrations applied successfully!`. Reset that database
+  ([README](README.md#local-setup-for-backend-work)) and run it again.
 
 ### Shipping migrations in the image
 
@@ -1750,6 +1756,37 @@ Phase 1's `SEED_ORDERS` go away. Demo history comes from `POST /api/orders/demo-
   tests; e2e and the screenshot suite use these numbers instead of 1001.
 - Each call creates two new orders; call it once per test user.
 - In production, demo history comes from real orders moved along by admin status actions.
+
+### Local mock data
+
+`npm run db:mock` (nextshop-infra's `scripts/mock-data.mjs`) fills the local `order_db` with realistic data, so the
+admin and account screens have something to show before real orders exist. It's for the dev container only: it refuses
+any database that isn't on this machine, and production never runs it. Run `npm run db:migrate` first.
+
+| Writes | What |
+|---|---|
+| `orders`, `order_items`, `order_events` | 42 orders over the last four months for ten mock shoppers, numbered from #1002: 27 delivered, 5 in transit, 4 processing, 4 cancelled and 2 failed (hidden), with an event for every transition by the shopper, the admin or the system |
+| `returns`, `return_events` | 7 returns: one each requested, approved, rejected and received, and three refunded |
+| `addresses` | what place-order's upsert would have saved: each shopper's ship-to addresses, the first one the default |
+| `cart_items`, `wishlist_items` | 5 carts (one with a low-stock product, one with an out-of-stock one, one with an archived one) and 6 wishlists |
+| `stock_reservations`, `stock_reservation_items` (catalog_db) | one per order: `reserved` for live orders (stock taken), `released` for cancelled ones, a tombstone for failed ones |
+| `products` (catalog_db) | product 12 at stock 0, plus a draft and an archived product (ids 73 and 74 on a fresh database) |
+
+- The mock shoppers (`mockuser…` ids, `@example.com` emails) exist only in `order_db`, so nobody can sign in as them.
+  Admin events carry the id of the local admin account in `auth_db`, or a mock id when there's none.
+- `npm run db:mock -- --reset --user <email>` also gives that local customer account (it must exist in `auth_db`) an
+  address, a cart, a wishlist and four orders: two with the items, payments and dates of [Demo orders](#demo-orders),
+  a processing order, and an older delivered order with a refunded return. Unlike the endpoint's demo orders, all four
+  are ordinary placed orders: they ship to the account's own mock address, hold stock reservations and have `user` and
+  `admin` events. `--user` repeats for more accounts, and needs `--reset` once `order_db` has data. Use it only on an
+  account you signed up yourself, never on the e2e accounts or `e2e/compare-design.mjs`'s: once the zones read from
+  order-service, the extra history would change what those tests see.
+- A second run refuses while `order_db` has data. `-- --reset` empties `order_db` (`TRUNCATE`, numbers back to #1002
+  and R1001), removes every stock reservation and gives back the stock they held, then writes everything again; a run
+  that fails changes nothing. Runs with the same options write the same data (a fixed random seed), and the dates are
+  relative to now.
+- It keeps this page's rules: totals and tax follow [Money](#money), timestamps match the statuses, the
+  [conservation invariant](#invariants) holds, and each order's items match its reservation.
 
 ## Retention and backups
 

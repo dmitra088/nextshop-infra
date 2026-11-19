@@ -1,7 +1,8 @@
 # scripts
 
-Workspace helpers. They're plain Node ES modules with no dependencies, so they run before `npm install`, and the same
-in PowerShell, cmd and Git Bash. Child processes are spawned with `shell: false` (npm runs through its `npm-cli.js`,
+Workspace helpers. They're plain Node ES modules with no dependencies, so they run before `npm install` (except
+`mock-data.mjs`, which loads `pg` from services/order-service and needs the workspace install), and the same in
+PowerShell, cmd and Git Bash. Child processes are spawned with `shell: false` (npm runs through its `npm-cli.js`,
 because Windows won't spawn `npm.cmd` without a shell).
 
 | Script | What it does | Docs |
@@ -13,8 +14,9 @@ because Windows won't spawn `npm.cmd` without a shell).
 | `bump-kit.mjs <web-kit\|service-kit> <version>` | Pins every consumer to a released kit version, then lock-syncs them | [runbooks.md](../docs/runbooks.md#release-a-kit-and-roll-it-out) |
 | `set-repo-vars.mjs` | Sets `DEPLOY_ENABLED` on the deployable repos (`--phase2`, `--disable`) | [deploy.md](../docs/deploy.md#7-turn-on-deploys) |
 | `check-routes.mjs` | Checks both Caddyfiles against web-kit's `ZONES` / `SERVICES` (infra CI) | [architecture.md](../docs/architecture.md#gateway-caddy) |
+| `mock-data.mjs` (`npm run db:mock`) | Local dev only: fills `order_db` with mock orders, returns, carts, wishlists and addresses, and `catalog_db` with the matching stock reservations plus a draft, an archived and an out-of-stock product (`--reset` wipes and refills, `--user <email>` adds your own account); refuses databases that aren't on this machine | [database.md](../docs/backend/database.md#local-mock-data) |
 
-Every script above except `check-routes.mjs` prints each command before running it and accepts:
+Every script above except `check-routes.mjs` and `mock-data.mjs` prints each command before running it and accepts:
 
 - `--dry-run`: show what would happen and change nothing. Read-only checks (does a repo exist, is a package published)
   still run when `gh` is available.

@@ -700,7 +700,11 @@ npm run dev       # builds the kits, starts Caddy and Postgres in Docker, runs t
   There's nothing to create by hand, and each service's env schema already defaults `DATABASE_URL` to its database
   ([contracts.md §3](../contracts.md#3-environment-variables)).
 - **Migrations** run when each service starts. After B2, the first start creates and seeds `catalog_db` (products
-  1–72); after B3, it creates `order_db`'s tables.
+  1–72); after B3, it creates `order_db`'s tables. `npm run db:migrate` applies them without starting the services.
+- **Mock data.** `npm run db:mock` fills an empty `order_db` with ten mock shoppers' orders, returns, carts, wishlists
+  and addresses, and `catalog_db` with the matching stock reservations. `npm run db:mock -- --reset` replaces it, and
+  `npm run db:mock -- --reset --user you@example.com` also gives an account you signed up yourself its own data
+  ([database.md](database.md#local-mock-data)).
 - **Env files.** Once B2 and B3 have added the new keys to their `.env.example` files:
 
   ```sh
@@ -728,10 +732,12 @@ npm run dev       # builds the kits, starts Caddy and Postgres in Docker, runs t
   ```
 
 - **A psql shell:** `docker compose -f dev/compose.yml exec postgres psql -U catalog_user catalog_db` (or
-  `-U order_user order_db`).
+  `-U order_user order_db`). A desktop client (pgAdmin, DBeaver) connects to host `127.0.0.1`, port `55432`, with the
+  dev roles from `dev/postgres/initdb/01-init.sh` (`catalog_user` / `catalog_dev_password`, `order_user` /
+  `order_dev_password`).
 - **Reset one database** while you iterate on migrations. This keeps `auth_db` and your accounts, unlike
-  `docker compose -f dev/compose.yml down -v`, which wipes all three. Afterwards restart `npm run dev` (or save a file
-  under the service's `src/`, which restarts it) so the service migrates again.
+  `docker compose -f dev/compose.yml down -v`, which wipes all three. Afterwards run `npm run db:migrate` (after B2
+  and B3, restarting `npm run dev` also migrates), and `npm run db:mock` if you want the mock data back.
 
   ```sh
   docker compose -f dev/compose.yml exec postgres psql -U postgres \
