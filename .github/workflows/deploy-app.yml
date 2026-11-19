@@ -10,10 +10,18 @@
 # It builds the caller's image for linux/arm64, pushes it to ECR as sha-<commit>, runs the nextshop-deploy SSM
 # document on the host (deploy/bin/deploy.sh: pull, recreate, healthcheck, roll back on failure) and finally checks
 # the app's health path through CloudFront for the new commit SHA. Permissions come from the caller.
+#
+# Or, with VPS_HOST set, it deploys to a single VM instead (deploy/vps/README.md): the image is built for VPS_PLATFORM,
+# streamed over SSH to the VM (deploy/vps/nextshop-ci: bin/load-image.sh, then bin/deploy.sh) and checked through
+# VPS_PUBLIC_URL. That needs the VPS_SSH_KEY secret in the calling repo and "secrets: inherit" in its deploy.yml.
 name: deploy-app
 
 on:
   workflow_call:
+    secrets:
+      VPS_SSH_KEY:
+        description: The deploy key's private half, for VPS deploys only (deploy/vps/README.md)
+        required: false
     inputs:
       app:
         description: storefront, checkout, account, admin, auth-service, catalog-service or order-service
@@ -37,15 +45,55 @@ env:
   ECR_REGISTRY: "" # output EcrRegistry (empty: taken from the ECR login)
   INSTANCE_ID: "" # output InstanceId (empty: read from SSM /nextshop/prod/instance-id)
   PUBLIC_URL: "" # output PublicUrl (empty: read from SSM /nextshop/prod/public-url)
+  # A single VM instead of AWS (deploy/vps/README.md). When VPS_HOST is set, these win over the AWS settings above.
+  VPS_HOST: "140.245.254.0" # the VM's public IP address
+  VPS_HOST_KEY: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINbZbAYW/s60WVIUa2KLGLFQPANO9tqyTL7/fZ3YcTKz" # pinned: ssh-keyscan -t ed25519 <ip>
+  VPS_PLATFORM: "linux/amd64" # the VM's CPU: linux/amd64 or linux/arm64
+  VPS_PUBLIC_URL: "https://140-245-254-0.sslip.io" # public-url in the VM's /etc/nextshop/secrets.env
 
 defaults:
   run:
     shell: bash
 
 jobs:
+  # Picks the target (vps, aws or build-only) and the runner that builds natively for it: runs-on can't read env.
+  plan:
+    name: plan ${{ inputs.app }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      target: ${{ steps.plan.outputs.target }}
+      platform: ${{ steps.plan.outputs.platform }}
+      runner: ${{ steps.plan.outputs.runner }}
+    steps:
+      - name: Pick the deploy target
+        id: plan
+        run: |
+          if [ -n "$VPS_HOST" ]; then
+            target=vps platform=$VPS_PLATFORM
+            [[ $VPS_HOST =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || { echo "::error::VPS_HOST must be an IPv4 address"; exit 1; }
+            [[ $VPS_HOST_KEY =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+$ ]] ||
+              { echo "::error::VPS_HOST_KEY must be the VM's ssh-ed25519 host key (ssh-keyscan -t ed25519 $VPS_HOST)"; exit 1; }
+            [[ $VPS_PUBLIC_URL =~ ^https://[a-z0-9.-]+$ ]] || { echo "::error::VPS_PUBLIC_URL must be https://<host name>"; exit 1; }
+          elif [ -n "$DEPLOY_ROLE_ARN" ]; then
+            target=aws platform=linux/arm64
+            [ -n "$AWS_REGION" ] || { echo "::error::AWS_REGION is empty in nextshop-infra/.github/workflows/deploy-app.yml"; exit 1; }
+          else
+            target=none platform=linux/arm64
+            echo "::notice title=AWS steps skipped::DEPLOY_ROLE_ARN and VPS_HOST are empty in nextshop-infra/.github/workflows/deploy-app.yml, so the image is built but not pushed or deployed."
+          fi
+          case "$platform" in
+            linux/amd64) runner=ubuntu-24.04 ;;
+            linux/arm64) runner=ubuntu-24.04-arm ;;
+            *) echo "::error::VPS_PLATFORM must be linux/amd64 or linux/arm64, not '$platform'"; exit 1 ;;
+          esac
+          { echo "target=$target"; echo "platform=$platform"; echo "runner=$runner"; } >> "$GITHUB_OUTPUT"
+          echo "target $target, building $platform on $runner"
+
   deploy:
     name: deploy ${{ inputs.app }}
-    runs-on: ubuntu-24.04-arm
+    needs: plan
+    runs-on: ${{ needs.plan.outputs.runner }}
     timeout-minutes: 30
     concurrency:
       group: deploy-${{ inputs.app }}
@@ -56,6 +104,7 @@ jobs:
         env:
           APP: ${{ inputs.app }}
           HEALTH_PATH: ${{ inputs.health-path }}
+          TARGET: ${{ needs.plan.outputs.target }}
         run: |
           case "$APP" in
             storefront | checkout | account | admin | auth-service | catalog-service | order-service) ;;
@@ -65,16 +114,11 @@ jobs:
             /*) ;;
             *) echo "::error::health-path must start with /"; exit 1 ;;
           esac
-          echo "tag=sha-$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-          if [ -z "$DEPLOY_ROLE_ARN" ]; then
-            echo "::notice title=AWS steps skipped::DEPLOY_ROLE_ARN is empty in nextshop-infra/.github/workflows/deploy-app.yml, so the image is built but not pushed or deployed."
-            echo "aws=false" >> "$GITHUB_OUTPUT"
-          elif [ -z "$AWS_REGION" ]; then
-            echo "::error::AWS_REGION is empty in nextshop-infra/.github/workflows/deploy-app.yml"
-            exit 1
-          else
-            echo "aws=true" >> "$GITHUB_OUTPUT"
-          fi
+          {
+            echo "tag=sha-$GITHUB_SHA"
+            echo "aws=$([ "$TARGET" = aws ] && echo true || echo false)"
+            echo "vps=$([ "$TARGET" = vps ] && echo true || echo false)"
+          } >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -121,18 +165,48 @@ jobs:
             echo "url=${url%/}"
           } >> "$GITHUB_OUTPUT"
 
+      # AWS: pushed to ECR. VPS: loaded into the runner's Docker as nextshop.local/nextshop/<app>:<tag> for the next step
+      # (the name the VM gives it too). Neither: built only. amd64 builds keep their own cache scope.
       - name: Build the image (push when AWS is configured)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ inputs.context }}
-          platforms: linux/arm64
+          platforms: ${{ needs.plan.outputs.platform }}
           push: ${{ steps.cfg.outputs.aws == 'true' }}
-          tags: ${{ steps.cfg.outputs.aws == 'true' && format('{0}:{1}', steps.target.outputs.image, steps.cfg.outputs.tag) || format('nextshop/{0}:{1}', inputs.app, steps.cfg.outputs.tag) }}
+          load: ${{ steps.cfg.outputs.vps == 'true' }}
+          tags: ${{ steps.cfg.outputs.aws == 'true' && format('{0}:{1}', steps.target.outputs.image, steps.cfg.outputs.tag) || (steps.cfg.outputs.vps == 'true' && format('nextshop.local/nextshop/{0}:{1}', inputs.app, steps.cfg.outputs.tag) || format('nextshop/{0}:{1}', inputs.app, steps.cfg.outputs.tag)) }}
           build-args: GIT_SHA=${{ github.sha }}
           secrets: npm_token=${{ secrets.GITHUB_TOKEN }}
-          cache-from: type=gha,scope=${{ inputs.app }}
-          cache-to: type=gha,mode=max,scope=${{ inputs.app }},ignore-error=true
+          cache-from: type=gha,scope=${{ inputs.app }}${{ needs.plan.outputs.platform == 'linux/amd64' && '-amd64' || '' }}
+          cache-to: type=gha,mode=max,scope=${{ inputs.app }}${{ needs.plan.outputs.platform == 'linux/amd64' && '-amd64' || '' }},ignore-error=true
           provenance: false
+
+      - name: Ship the image to the VM and deploy it (SSH, deploy/vps/nextshop-ci)
+        if: steps.cfg.outputs.vps == 'true'
+        env:
+          APP: ${{ inputs.app }}
+          TAG: ${{ steps.cfg.outputs.tag }}
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -z "$SSH_KEY" ]; then
+            echo "::error::the VPS_SSH_KEY secret isn't available: set it in $GITHUB_REPOSITORY and pass 'secrets: inherit' in its deploy.yml (deploy/vps/README.md)"
+            exit 1
+          fi
+          dir=$RUNNER_TEMP/ssh
+          install -d -m 0700 "$dir"
+          printf '%s\n' "$SSH_KEY" > "$dir/key"
+          chmod 0600 "$dir/key"
+          printf '%s %s\n' "$VPS_HOST" "$VPS_HOST_KEY" > "$dir/known_hosts"
+          ssh_vm() {
+            ssh -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=20 -o ServerAliveInterval=30 \
+              "nextshop-ci@$VPS_HOST" "$@"
+          }
+          image=nextshop.local/nextshop/$APP:$TAG
+          echo "streaming $image ($(docker image inspect --format '{{.Size}}' "$image") bytes) to the VM"
+          docker save "$image" | gzip -1 | ssh_vm load "$APP" "$TAG"
+          ssh_vm deploy "$APP" "$TAG"
+          rm -rf "$dir"
 
       - name: Deploy on the host (SSM nextshop-deploy)
         if: steps.cfg.outputs.aws == 'true'
@@ -171,11 +245,11 @@ jobs:
             exit 1
           fi
 
-      - name: Smoke test through CloudFront
-        if: steps.cfg.outputs.aws == 'true'
+      - name: Smoke test through the public URL (CloudFront, or the VM's Caddy)
+        if: steps.cfg.outputs.aws == 'true' || steps.cfg.outputs.vps == 'true'
         env:
           APP: ${{ inputs.app }}
-          URL: ${{ steps.target.outputs.url }}${{ inputs.health-path }}
+          URL: ${{ steps.cfg.outputs.vps == 'true' && env.VPS_PUBLIC_URL || steps.target.outputs.url }}${{ inputs.health-path }}
         run: |
           # Health routes return {"ok":true,"service":...,"sha":"<GIT_SHA>"}; auth-service's /api/auth/ok has no sha.
           for attempt in $(seq 1 12); do
