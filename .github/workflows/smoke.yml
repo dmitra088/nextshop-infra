@@ -10,7 +10,8 @@ permissions:
   contents: read
 
 env:
-  PUBLIC_URL: "" # stack output PublicUrl, e.g. https://dXXXX.cloudfront.net
+  # The Oracle VM for now (deploy/vps/README.md); the stack output PublicUrl (https://dXXXX.cloudfront.net) on AWS.
+  PUBLIC_URL: "https://140-245-254-0.sslip.io"
 
 defaults:
   run:
