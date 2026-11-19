@@ -65,6 +65,12 @@ trial credits, and Oracle stops it when the trial ends unless the account is upg
    ```
 
    and `secrets: inherit` under the `uses:` line of each repo's `.github/workflows/deploy.yml`.
+
+   Deploys to the VM run only from `main` (`deploy-app.yml` checks the caller's ref, as the AWS deploy role does).
+   The key itself is a plain repository secret: GitHub Free has no environment secrets for private repos, so any
+   workflow on any branch of the five repos could read it. That's fine while you're the only collaborator, and the
+   key can only load and deploy app images. If you ever add collaborators, rotate it: a new key pair,
+   `push.sh --bootstrap --ci-key <new.pub>`, and `gh secret set` again.
 5. **Deploy** auth-service first, then the zones: push to their `main`, or
    `gh workflow run deploy.yml -R dmitra088/nextshop-<repo> --ref main`. Each run builds the image natively for the
    VM, streams it in, deploys it with `bin/deploy.sh` (healthcheck, rollback) and checks the health path through the

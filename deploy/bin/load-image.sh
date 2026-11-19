@@ -33,6 +33,8 @@ main() {
 
   load_host_env
   is_vps || die "load-image.sh is for NEXTSHOP_PLATFORM=vps hosts; an AWS host pulls from ECR"
+  # A dropped SSH session must not kill this script with SIGPIPE before its EXIT trap removes the temp file.
+  exec > >(tee -p -a /var/log/nextshop-deploy.log) 2>&1
   require_data_volume
   command -v skopeo >/dev/null || die "skopeo isn't installed (deploy/vps/bootstrap.sh installs it)"
 

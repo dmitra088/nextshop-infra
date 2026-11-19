@@ -30,10 +30,16 @@ main() {
   [[ $tag =~ ^sha-[0-9a-f]{7,40}$ ]] || die "invalid tag '$tag' (expected sha-<7 to 40 hex chars>)"
 
   load_host_env
+  if is_vps; then
+    # Here deploy.sh is CI's SSH command. If that session goes away (a cancelled run, a lost runner), the next write
+    # would kill this script with SIGPIPE after the new tag is recorded and before any rollback. tee -p keeps writing
+    # the log when the pipe breaks, so the deploy always finishes or rolls back.
+    exec > >(tee -p -a /var/log/nextshop-deploy.log) 2>&1
+  fi
   require_data_volume
   take_lock 900
 
-  [ -f "$IMAGES_ENV" ] || die "$IMAGES_ENV is missing; run the nextshop-sync document first"
+  [ -f "$IMAGES_ENV" ] || die "$IMAGES_ENV is missing; run the host sync first (bin/sync.sh)"
   local registry var previous profile=()
   registry=$(env_value ECR_REGISTRY "$IMAGES_ENV")
   [ -n "$registry" ] || die "ECR_REGISTRY is missing from $IMAGES_ENV"

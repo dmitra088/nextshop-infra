@@ -129,8 +129,8 @@ main() {
     'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin' \
     '30 20 * * * root /opt/nextshop/bin/backup.sh >>/var/log/nextshop-backup.log 2>&1' >/etc/cron.d/nextshop-backup
   chmod 0644 /etc/cron.d/nextshop-backup
-  printf '%s\n' '/var/log/nextshop-backup.log {' '  monthly' '  rotate 6' '  compress' '  missingok' '  notifempty' '}' \
-    >/etc/logrotate.d/nextshop-backup
+  printf '%s\n' '/var/log/nextshop-backup.log /var/log/nextshop-deploy.log {' '  monthly' '  rotate 6' '  compress' \
+    '  missingok' '  notifempty' '}' >/etc/logrotate.d/nextshop-backup
 
   create_ci_user "$ci_key"
 
