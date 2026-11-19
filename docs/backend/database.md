@@ -6,11 +6,14 @@ step of placing an order writes, stock reservations, money rules, migrations, th
 shapes and error bodies are in [api.md](api.md), the rollout is in [deployment.md](deployment.md), and phases and tests
 are in [execution-plan.md](execution-plan.md).
 
-The SQL on this page is hand-formatted. It was checked by writing the matching Drizzle schema and generating it with
-drizzle-kit 0.31.11. The generated migration quotes every identifier, adds the single-column foreign keys with separate
-`ALTER TABLE` statements and spells `timestamptz` as `timestamp with time zone`; otherwise it is the same SQL. When B2
-and B3 write `src/db/schema.ts`, the generated `0000_init.sql` must match the definitions here, constraint names
-included. [Changes from the draft schemas](#changes-from-the-draft-schemas) lists what replaces today's drafts.
+The SQL on this page is hand-formatted. Each service's `src/db/schema.ts` implements it, and drizzle-kit 0.31.11
+generates `migrations/0000_init.sql` from that schema. The generated SQL creates the tables in alphabetical order,
+quotes every identifier, adds every foreign key (composite ones included) with a separate `ALTER TABLE`, spells out the
+identity sequence options, writes `USING btree` and `CREATE VIEW "public"."product_search" AS (…)`, and spells
+`timestamptz` as `timestamp with time zone`. The schema it builds is the same as this page's, constraint names
+included, except that single-column foreign keys take drizzle-kit's `_fk` names
+([catalog_db tables](#catalog_db-tables)). [Changes from the draft schemas](#changes-from-the-draft-schemas) records
+what replaced the drafts.
 
 ## Overview and ownership
 
@@ -1569,10 +1572,11 @@ the suites) and this step; the whole file is in [execution-plan.md](execution-pl
       - name: Migrations match the schema
         run: |
           npx drizzle-kit check
-          npx drizzle-kit generate
-          if [ -n "$(git status --porcelain -- migrations)" ]; then
+          out=$(npx drizzle-kit generate 2>&1) || { printf '%s\n' "$out"; exit 1; }
+          printf '%s\n' "$out"
+          if ! grep -q "No schema changes, nothing to migrate" <<<"$out" || [ -n "$(git status --porcelain -- migrations)" ]; then
             git status --porcelain -- migrations
-            echo "::error::drizzle-kit generate produced changes: run npm run db:generate and commit the migration"
+            echo "::error::the migrations don't match src/db/schema.ts: run npm run db:generate in a terminal (it may ask about renames) and commit the migration"
             exit 1
           fi
 ```
@@ -1580,7 +1584,9 @@ the suites) and this step; the whole file is in [execution-plan.md](execution-pl
 - `drizzle-kit check` validates the migrations folder, including snapshot collisions from two branches generating from
   the same parent.
 - `drizzle-kit generate` prints `No schema changes, nothing to migrate` and writes nothing when the schema and the
-  migrations agree. Neither command connects to a database.
+  migrations agree. It also writes nothing, and still exits 0, when it fails: on a rename question it can't ask without
+  a terminal (CI has none), or on a schema that doesn't load. So the step requires that line as well as an unchanged
+  `migrations/`. Neither command connects to a database.
 - Migration tests: migrating an empty database twice (the second run is a no-op), the seed's counts, and the identity
   sequence after the seed (the next product id is 73). Locally: `npm run db:check -w services/<service>` (the new
   `"db:check": "drizzle-kit check"` script).
@@ -1652,6 +1658,11 @@ npm install --prefix "$tmp" --userconfig=.npmrc --no-save --no-package-lock --om
   @dmitra088/nextshop-web-kit@0.1.0
 WEB_KIT_DIR="$tmp/node_modules/@dmitra088/nextshop-web-kit" node services/catalog-service/scripts/generate-seed.mjs
 ```
+
+The `drizzle-kit generate --custom` line is for the first run only, while `migrations/` has no `*_seed-catalog`
+migration: `--custom` always appends a new, empty one. `0001_seed-catalog.sql` is committed, so a later run (the one
+that adds the parity fixture) runs only the other three lines. The script then leaves an identical seed file alone, and
+refuses to overwrite one that differs or to run while the journal holds two seed migrations.
 
 Nothing regenerates the seed later: the committed SQL is the source of the seeded data from then on.
 
@@ -1788,8 +1799,9 @@ most 5 connections, a 10 s `statement_timeout`, a 30 s idle timeout and a 5 s co
 
 ## Changes from the draft schemas
 
-The drafts in `services/catalog-service/src/db/schema.ts` and `services/order-service/src/db/schema.ts` have no
-migrations yet, so they're replaced outright; nothing needs migrating from them.
+The drafts that B2 and B3 replaced in `services/catalog-service/src/db/schema.ts` and
+`services/order-service/src/db/schema.ts` had no migrations, so each service's `0000_init.sql` replaced them outright;
+nothing needed migrating from them.
 
 **catalog-service**
 

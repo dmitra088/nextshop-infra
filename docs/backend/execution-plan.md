@@ -144,13 +144,17 @@ jobs:
 
       - run: npm run lint
       - run: npm run typecheck
+      # drizzle-kit reads only the schema and migrations/meta; neither command connects to a database. generate exits 0
+      # even when it fails (a rename question it can't ask without a terminal, a schema that doesn't load), so the step
+      # also requires its success message.
       - name: Migrations match the schema
         run: |
           npx drizzle-kit check
-          npx drizzle-kit generate
-          if [ -n "$(git status --porcelain -- migrations)" ]; then
+          out=$(npx drizzle-kit generate 2>&1) || { printf '%s\n' "$out"; exit 1; }
+          printf '%s\n' "$out"
+          if ! grep -q "No schema changes, nothing to migrate" <<<"$out" || [ -n "$(git status --porcelain -- migrations)" ]; then
             git status --porcelain -- migrations
-            echo "::error::drizzle-kit generate produced changes: run npm run db:generate and commit the migration"
+            echo "::error::the migrations don't match src/db/schema.ts: run npm run db:generate in a terminal (it may ask about renames) and commit the migration"
             exit 1
           fi
       # Includes test/openapi.test.ts, which fails when the generated document differs from openapi.json.
@@ -461,6 +465,10 @@ Read first: api.md's middleware order, catalog endpoints and internal reservatio
      @dmitra088/nextshop-web-kit@0.1.0
    WEB_KIT_DIR="$tmp/node_modules/@dmitra088/nextshop-web-kit" node services/catalog-service/scripts/generate-seed.mjs
    ```
+
+   `0001_seed-catalog.sql` and the script are already committed (the seed half of this step is done). When you extend
+   the script with the parity fixture, skip the `drizzle-kit generate --custom` line: it would append an empty
+   `0002_seed-catalog`, and the script refuses to run with two seed migrations. It leaves the identical seed untouched.
 
 7. **Startup** (`src/index.ts`), as database.md's
    [Running migrations at startup](database.md#running-migrations-at-startup) shows: `migrationsFolder` from
