@@ -29,6 +29,7 @@ slower, because `next dev` compiles each route on its first request (hence the 6
 | `tests/routing.spec.ts` | Health paths (through the gateway and on each zone's port), 404 `Not served by the <zone> zone.` for other apps' paths, segment-aware prefixes, 307 to `/login?next=` or `/admin/login?next=`, public paths, sign-in pages ignoring a bare cookie | The stack |
 | `tests/guards.spec.ts` | A junk session cookie ends on the sign-in page without a redirect loop | The stack |
 | `tests/sessions.spec.ts` | Signed-in customer and admin access, customer refused at `/admin`, sign-out | The accounts below; skipped otherwise |
+| `tests/catalog.spec.ts` | The catalog pages show what `GET /api/catalog/*` answers in the test: `/products` and a department listing (total and first page), the home page's rails, a search and its "Refine within" departments, a product's name and price, 404 for an unknown or malformed id. Product states found with one read-only catalog_db query: "Only N left" at stock 1 to 5, "Out of stock" with Add to cart disabled at 0, "No longer available" and no Add to cart when archived, 404 for a draft. Writes nothing | The stack (local only until catalog-service is deployed); `npm run db:mock` for the stock 0, archived and draft products, each skipped without one |
 | `tests/screenshots.spec.ts` | Captures every route in light and dark at both widths into `e2e/screenshots/<project>/<theme>/` for comparison with the design ([docs/screens.md](../docs/screens.md)). Asserts nothing about the UI; fails only on 5xx. | `E2E_SCREENSHOTS=1`; signed-in groups need the accounts below |
 
 `tests/contract.ts` copies the parts of the contract the tests use (ports, health paths, protected and public paths).
@@ -42,6 +43,7 @@ It is deliberately not imported from web-kit, so drift between web-kit, the Cadd
 | `E2E_CUSTOMER_EMAIL`, `E2E_CUSTOMER_PASSWORD` | unset | An allowlisted customer with a password, for `sessions.spec.ts`. |
 | `E2E_ADMIN_EMAIL`, `E2E_ADMIN_PASSWORD` | unset | An admin from `npm run admin:create`, for `sessions.spec.ts`. Scripted: `printf '%s\n' "$E2E_ADMIN_PASSWORD" \| npm run admin:create -- --email "$E2E_ADMIN_EMAIL" --name "E2E Admin" --password-stdin` |
 | `NEXTSHOP_MAIL_OUTBOX` | `services/auth-service/.mail/outbox.jsonl` | Where `readLatestResetLink()` reads mail. |
+| `CATALOG_DATABASE_URL` | `postgres://catalog_user:catalog_dev_password@127.0.0.1:55432/catalog_db` | Where `catalog.spec.ts` looks up its product states, read-only; the same variable `npm run db:mock` uses. |
 | `E2E_SCREENSHOTS` | unset | `1` turns on `screenshots.spec.ts`: `E2E_SCREENSHOTS=1 npm run e2e -- tests/screenshots.spec.ts`. |
 
 ## Against production
