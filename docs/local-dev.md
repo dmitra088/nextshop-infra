@@ -96,9 +96,18 @@ link straight to it:
   `dev/compose.yml`). It loads Swagger UI 5.34.1 from jsDelivr, pinned with Subresource Integrity, so it needs the
   internet. Production gateways have no `/api/docs`.
 - **Try it out** sends real requests to your local services and databases, from the gateway origin, so writes pass
-  the services' same-origin check. Endpoints that need a session use your browser's cookie: sign in on the site, or
-  call `POST /sign-in/email` under auth-service, first. Admin endpoints need an admin account
-  ([A local admin](#a-local-admin)). `npm run db:mock -- --reset` puts the mock data back afterwards.
+  the services' same-origin check. Endpoints that need a session use your browser's cookie (the Authorize button
+  can't set it). Sign in on the site first, or use Try it out on `POST /sign-in/email` under auth-service: type your
+  email and password into the pre-filled body and leave the rest. Its `callbackURL` example, `/`, is a relative path,
+  which Better Auth accepts. Admin endpoints need an admin account ([A local admin](#a-local-admin)).
+- **Undoing what you tried.** It depends on the database:
+  - **order_db:** `npm run db:mock -- --reset` rebuilds the mock orders, carts, wishlists, addresses and returns, and
+    the stock they reserve. It also deletes your own account's carts and orders; add `--user you@example.com` to give
+    your account its mock data back.
+  - **catalog_db:** db:mock doesn't undo admin edits, stock changes or new products. Reset the database
+    ([backend README, "Reset one database"](backend/README.md#local-setup-for-backend-work)), then run
+    `npm run db:migrate` and `npm run db:mock`.
+  - **auth_db:** accounts you signed up there stay.
 - **After editing a Caddyfile or `dev/compose.yml`**, `npm run gateway:up` recreates the gateway when the compose file
   changed. For a Caddyfile-only change, run `docker compose -f dev/compose.yml restart gateway`.
 

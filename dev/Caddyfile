@@ -50,7 +50,8 @@
 	# service serves its own /api/<service>/openapi.json, which the service routes above already cover.
 	@apiDocs path /api/docs /api/docs/*
 	handle @apiDocs {
-		redir /api/docs /api/docs/ 308
+		# {?query} keeps a query (?urls.primaryName=…), and adds nothing when there is none.
+		redir /api/docs /api/docs/{?query} 308
 		uri strip_prefix /api/docs
 		root * /srv/api-docs
 		file_server
