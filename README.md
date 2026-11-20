@@ -80,7 +80,8 @@ cp services/auth-service/.env.example services/auth-service/.env
 npm run dev
 ```
 
-Open **http://localhost:3000**. Stop with Ctrl+C, then `npm run gateway:down` to stop the containers.
+Open **http://localhost:3000**. The API docs (Swagger UI for auth-service, catalog-service and order-service) are at
+**http://localhost:3000/api/docs**. Stop with Ctrl+C, then `npm run gateway:down` to stop the containers.
 
 To sign in as an admin, create one with `npm run admin:create -- --email you@example.com --name "Your Name"` (it asks
 for the password). Password-reset emails are printed by auth-service and, with `MAIL_OUTBOX_FILE=.mail/outbox.jsonl` in
@@ -126,7 +127,7 @@ These scripts print what they do and accept `--dry-run` and `--help`.
 
 | Path | Contents |
 |---|---|
-| `dev/` | Local gateway: `compose.yml` (Caddy + Postgres), `Caddyfile`, Postgres init scripts |
+| `dev/` | Local gateway: `compose.yml` (Caddy + Postgres), `Caddyfile`, Postgres init scripts, and `api-docs/` (the Swagger UI page at `/api/docs`) |
 | `deploy/` | Production compose file, Caddyfile and host scripts (`deploy.sh`, backups, restore) |
 | `aws/` | `stack.yaml` (CloudFormation) and the CloudShell secrets script |
 | `.github/workflows/` | CI (cfn-lint, Caddyfile validation, routes contract check), the reusable `deploy-app.yml`, stack deploy, host sync, smoke tests |

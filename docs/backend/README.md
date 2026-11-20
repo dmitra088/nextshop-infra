@@ -54,8 +54,9 @@ ops), and the review's 24 changes are folded in. The detail is in the linked doc
   and stats. There are no foreign keys across databases: user ids are Better Auth's 32-character text ids, and order
   items snapshot the product's name, colour and price.
 - **Contract.** The zod schemas in each service are the source of truth. A test generates `openapi.json` from them
-  (without `/internal`), which is committed; CI fails when it's stale. The services don't serve it. web-kit validates
-  every response with zod. ([api.md](api.md))
+  (without `/internal`), which is committed; CI fails when it's stale. Outside production each service also serves its
+  document at `/api/<svc>/openapi.json`, for the Swagger UI at http://localhost:3000/api/docs
+  ([local-dev.md](../local-dev.md#api-docs)). web-kit validates every response with zod. ([api.md](api.md))
 - **Two web-kit clients** in `src/api/client.ts` ([integration.md](integration.md)):
   - `catalogFetch` for public catalog GETs. It sends no cookie or request headers, because Next 16 puts request headers
     in the fetch-cache key, and uses `next: { revalidate: 30 }` without tags (each zone is its own process).
@@ -149,7 +150,8 @@ The review dropped these as heavier than 4–5 users need, or replaced them with
 - a client-side guest-cart merger, an `/auth/continue` merge handler, and a `COMMERCE_BACKEND` switch with two code
   paths
 - fetch-cache tags on catalog reads (`revalidateTag` in one zone can't reach another)
-- per-deploy database dumps, and a served `openapi.json`
+- per-deploy database dumps, and serving `openapi.json` in production. Local dev serves it, for the Swagger UI at
+  `/api/docs` (added 2026-11-20 on request; `API_DOCS_ENABLED` keeps it off in production).
 - pgEnum columns
 - a `mergeId` in the guest cookie, per-cart advisory locks for the line and wishlist caps, an `expectedUpdatedAt`
   check on admin `PATCH`, server-side filters for the admin products table, a migration-SQL linter, and IPv6 /64 keys
@@ -751,6 +753,9 @@ npm run dev       # builds the kits, starts Caddy and Postgres in Docker, runs t
   curl -s "http://localhost:3000/api/catalog/products?pageSize=2"   # through the gateway
   curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3000/api/catalog/internal/stock/reservations/x   # 404
   ```
+
+- **API docs:** http://localhost:3000/api/docs is Swagger UI for all three services, with Try it out
+  ([local-dev.md](../local-dev.md#api-docs)).
 
 - **A psql shell:** `docker compose -f dev/compose.yml exec postgres psql -U catalog_user catalog_db` (or
   `-U order_user order_db`). A desktop client (pgAdmin, DBeaver) connects to host `127.0.0.1`, port `55432`, with the

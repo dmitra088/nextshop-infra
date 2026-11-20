@@ -2,8 +2,10 @@
 // Routes contract test (docs/contracts.md section 2): dev/Caddyfile, deploy/Caddyfile and deploy/Caddyfile.vps (the
 // gateway on a single VM, deploy/vps/README.md) must route exactly the
 // paths that ZONES / SERVICES in @dmitra088/nextshop-web-kit/zones give each app, to that app's upstream, and
-// nothing else. It checks the declared path matchers and then replays probe paths through Caddy's matching rules,
-// comparing the result with web-kit's own ownerOf(). Exits 1 with a list of differences.
+// nothing else, apart from each environment's declared extras (dev only: the Next dev overlay, and the Swagger UI
+// that Caddy serves itself with file_server). It checks the declared path matchers and then replays probe paths
+// through Caddy's matching rules, comparing the result with web-kit's own ownerOf(). Exits 1 with a list of
+// differences.
 //
 //   node scripts/check-routes.mjs                      # web-kit from the workspace (build it first)
 //   WEB_KIT_DIR=<installed package> node scripts/check-routes.mjs
@@ -51,8 +53,13 @@ const ENVIRONMENTS = [
     file: args.dev ?? join(root, "dev", "Caddyfile"),
     zoneUpstream: (zone) => `host.docker.internal:${ZONES[zone].devPort}`,
     serviceUpstream: (service) => `host.docker.internal:${SERVICES[service].devPort}`,
-    // The Next dev overlay calls /__nextjs_* at the site root; a configurable dev server answers it.
-    extras: [{ pattern: "/__nextjs*", upstream: /^\{\$DEV_ZONE_UPSTREAM(?::(.+))?\}$/ }],
+    // The Next dev overlay calls /__nextjs_* at the site root; a configurable dev server answers it. /api/docs is the
+    // Swagger UI page (dev/api-docs), which Caddy serves from disk: a handle with file_server and no reverse_proxy.
+    extras: [
+      { pattern: "/__nextjs*", upstream: /^\{\$DEV_ZONE_UPSTREAM(?::(.+))?\}$/ },
+      { pattern: "/api/docs", fileServer: true },
+      { pattern: "/api/docs/*", fileServer: true },
+    ],
     originCheck: false,
   },
   {
@@ -78,12 +85,14 @@ const ENVIRONMENTS = [
 
 const stripComment = (line) => line.replace(/(^|\s)#.*$/, "$1").trim();
 const opensBlock = (line) => /(^|\s)\{$/.test(line);
+/** Where a handle sends a request, for comparisons and messages: its upstream, or "file_server". */
+const describe = (handle) => (handle.fileServer ? "file_server" : (handle.upstream ?? "(nothing)"));
 
 function parseCaddyfile(text) {
   const problems = [];
   const snippets = new Map(); // name -> body lines
   const matchers = new Map(); // name -> { paths, line }
-  const handles = []; // { matcher, paths, upstream, line, inRoute }
+  const handles = []; // { matcher, paths, upstream, fileServer, line, inRoute }
   const responds = []; // { matcher, status, line, inRoute }
   const routeLines = [];
   const stack = []; // open block kinds
@@ -98,7 +107,10 @@ function parseCaddyfile(text) {
       const kind = stack.pop();
       if (kind === "snippet") snippet = null;
       if (kind === "handle") {
-        if (!handle.upstream) problems.push(`line ${handle.line}: handle block has no reverse_proxy`);
+        if (!handle.upstream && !handle.fileServer)
+          problems.push(`line ${handle.line}: handle block has no reverse_proxy`);
+        if (handle.upstream && handle.fileServer)
+          problems.push(`line ${handle.line}: handle block has both reverse_proxy and file_server`);
         handle = null;
       }
       return;
@@ -130,7 +142,7 @@ function parseCaddyfile(text) {
       if (handle) problems.push(`line ${n}: nested handle blocks aren't supported`);
       const matcher = tokens[1]?.startsWith("@") ? tokens[1].slice(1) : null;
       const paths = !matcher && tokens.length > 1 ? tokens.slice(1) : null;
-      handle = { matcher, paths, upstream: null, line: n, inRoute };
+      handle = { matcher, paths, upstream: null, fileServer: false, line: n, inRoute };
       handles.push(handle);
       return stack.push("handle");
     } else if (/^handle_path$|^handle_errors$/.test(tokens[0])) {
@@ -140,6 +152,10 @@ function parseCaddyfile(text) {
       responds.push({ matcher, status: tokens.at(-1), line: n, inRoute });
     } else if (handle && tokens[0] === "reverse_proxy") {
       handle.upstream = tokens[1];
+    } else if (handle && tokens[0] === "file_server") {
+      handle.fileServer = true;
+    } else if (tokens[0] === "file_server") {
+      problems.push(`line ${n}: file_server outside a handle block isn't supported by this check`);
     } else if (handle && tokens[0] === "import") {
       const body = snippets.get(tokens[1]);
       if (!body) problems.push(`line ${n}: unknown snippet ${tokens[1]}`);
@@ -242,7 +258,9 @@ function check(env) {
       const extra = env.extras.find((e) => e.pattern === pattern);
       if (want) {
         if (h.upstream !== want.upstream)
-          differences.push(`${pattern} -> ${h.upstream}, expected ${want.upstream} (${want.owner})`);
+          differences.push(`${pattern} -> ${describe(h)}, expected ${want.upstream} (${want.owner})`);
+      } else if (extra?.fileServer) {
+        if (!h.fileServer) differences.push(`${pattern} -> ${describe(h)}, expected file_server`);
       } else if (extra) {
         const match = extra.upstream.exec(h.upstream ?? "");
         if (!match) differences.push(`${pattern} -> ${h.upstream}, expected ${extra.upstream}`);
@@ -250,7 +268,7 @@ function check(env) {
           differences.push(`${pattern} defaults to ${match[1]}, expected ${defaultUpstream}`);
       } else {
         const hint = /[^/]\*$/.test(pattern) ? ' (not segment-safe: use "/x" and "/x/*")' : "";
-        differences.push(`unexpected route ${pattern} -> ${h.upstream} at line ${h.line}${hint}`);
+        differences.push(`unexpected route ${pattern} -> ${describe(h)} at line ${h.line}${hint}`);
       }
     }
   }
@@ -261,12 +279,14 @@ function check(env) {
   // 2. Probe paths through Caddy's first-match order vs web-kit's ownerOf().
   for (const path of probePaths(env)) {
     const handle = routed.find((h) => h.paths.some((p) => caddyPathMatches(p, path))) ?? catchAll[0];
-    const got = handle?.upstream ?? "(nothing)";
+    const got = handle ? describe(handle) : "(nothing)";
     const owner = ownerOf(path);
     const extra = owner === DEFAULT_ZONE && env.extras.find((e) => caddyPathMatches(e.pattern, path));
     const want = extra ? null : owner in SERVICES ? env.serviceUpstream(owner) : env.zoneUpstream(owner);
-    if (extra ? !extra.upstream.test(got) : got !== want) {
-      differences.push(`probe ${path}: Caddy -> ${got}, web-kit owner ${owner} -> ${want ?? extra.upstream}`);
+    const ok = extra ? (extra.fileServer ? handle?.fileServer === true : extra.upstream.test(got)) : got === want;
+    if (!ok) {
+      const expected = want ?? (extra.fileServer ? "file_server" : extra.upstream);
+      differences.push(`probe ${path}: Caddy -> ${got}, web-kit owner ${owner} -> ${expected}`);
     }
   }
 

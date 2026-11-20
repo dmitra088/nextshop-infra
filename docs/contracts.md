@@ -35,6 +35,10 @@ The single source of truth is `ZONES` / `SERVICES` in `@dmitra088/nextshop-web-k
 | catalog-service | `/api/catalog` | — | `/api/catalog/healthz` |
 | order-service | `/api/orders` | — | `/api/orders/healthz` |
 
+- **Dev gateway only:** `/api/docs` and `/api/docs/*` are Swagger UI, which Caddy serves itself from `dev/api-docs`.
+  Each service's `GET /api/<svc>/openapi.json` sits inside its own prefix, so it needs no route of its own. The
+  production Caddyfiles have neither. `scripts/check-routes.mjs` allows these routes in `dev/Caddyfile` only, and only
+  as `file_server`.
 - Prefixes match by **path segment**: `/cart` matches `/cart` and `/cart/x`, not `/cartoon`.
 - A zone's own `<zone>-static` prefix belongs to that zone.
 - **Protected** (need a signed-in user): `/checkout/**`, `/order/**`, `/account/**`, and `/admin/**` except
@@ -71,13 +75,15 @@ every environment. Each app validates its env with zod at startup.
 | `MAIL_TRANSPORT` | `console` locally, `ses` in production |
 | `MAIL_FROM` | Verified SES sender in production |
 | `AWS_REGION` | For SES |
+| `API_DOCS_ENABLED` | `true` or `false`. Serves `GET /api/auth/openapi.json`. Unset or empty: on outside production, off in production. |
 | `LOG_LEVEL` | `info` |
 | `NODE_ENV` | |
 | `GIT_SHA` | |
 
 ### catalog-service / order-service
 
-`PORT`, `DATABASE_URL`, `AUTH_INTERNAL_URL`, `PUBLIC_URL`, `LOG_LEVEL`, `GIT_SHA`.
+`PORT`, `DATABASE_URL`, `AUTH_INTERNAL_URL`, `PUBLIC_URL`, `LOG_LEVEL`, `GIT_SHA`, and `API_DOCS_ENABLED` (as for
+auth-service: it serves `GET /api/catalog/openapi.json` or `GET /api/orders/openapi.json`).
 
 **Phase 2 (planned, not binding yet):** the backend adds `CATALOG_INTERNAL_URL` and `ORDER_INTERNAL_URL` (zones;
 `CATALOG_INTERNAL_URL` also for order-service), `INTERNAL_API_TOKEN` (both services) and `DEMO_ORDERS_ENABLED`

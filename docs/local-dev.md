@@ -49,7 +49,8 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'
    `docker compose -f dev/compose.yml up -d`):
    - `postgres`: postgres:17-alpine on **127.0.0.1:55432**. On the first start of an empty volume,
      `dev/postgres/initdb/01-init.sh` creates `auth_db`, `catalog_db` and `order_db`, each owned by its own role.
-   - `gateway`: caddy:2-alpine on **localhost:3000**, routing with `dev/Caddyfile` to `host.docker.internal`.
+   - `gateway`: caddy:2-alpine on **localhost:3000**, routing with `dev/Caddyfile` to `host.docker.internal`. It also
+     serves the API docs page itself, from `dev/api-docs` ([API docs](#api-docs)).
 2. **`dev`** runs nine processes under `concurrently` (Ctrl+C stops them all):
    - web-kit and service-kit in `tsc --watch`, so kit edits rebuild `dist/` and the apps pick them up;
    - the four zones with `next dev` on 3100–3103;
@@ -75,6 +76,31 @@ databases empty.
 
 Browsing a zone on its own port shows `Not served by the <zone> zone.` for pages it doesn't own. That's deliberate:
 use port 3000.
+
+## API docs
+
+**http://localhost:3000/api/docs** is Swagger UI for the three services. Pick one in the menu at the top right, or
+link straight to it:
+
+| Service | Docs | OpenAPI document |
+|---|---|---|
+| catalog-service | http://localhost:3000/api/docs/?urls.primaryName=catalog-service | `/api/catalog/openapi.json` |
+| order-service | http://localhost:3000/api/docs/?urls.primaryName=order-service | `/api/orders/openapi.json` |
+| auth-service | http://localhost:3000/api/docs/?urls.primaryName=auth-service | `/api/auth/openapi.json` |
+
+- **Each service serves its own document**, through the gateway like the rest of its API, while its
+  `API_DOCS_ENABLED` is on: the default outside production, off in production unless set to `true`. catalog-service
+  and order-service serve their committed `openapi.json`, which their tests keep equal to the routes. auth-service
+  builds its document from Better Auth at runtime.
+- **The page** is `dev/api-docs/`, which the dev gateway serves itself (`@apiDocs` in `dev/Caddyfile`, mounted by
+  `dev/compose.yml`). It loads Swagger UI 5.34.1 from jsDelivr, pinned with Subresource Integrity, so it needs the
+  internet. Production gateways have no `/api/docs`.
+- **Try it out** sends real requests to your local services and databases, from the gateway origin, so writes pass
+  the services' same-origin check. Endpoints that need a session use your browser's cookie: sign in on the site, or
+  call `POST /sign-in/email` under auth-service, first. Admin endpoints need an admin account
+  ([A local admin](#a-local-admin)). `npm run db:mock -- --reset` puts the mock data back afterwards.
+- **After editing a Caddyfile or `dev/compose.yml`**, `npm run gateway:up` recreates the gateway when the compose file
+  changed. For a Caddyfile-only change, run `docker compose -f dev/compose.yml restart gateway`.
 
 To find what holds a port:
 

@@ -53,6 +53,7 @@ files before it evaluates the config, so a local build with `PUBLIC_URL` in one 
 | `MAIL_OUTBOX_FILE` | `.mail/outbox.jsonl` | — | never (refused when `NODE_ENV=production`) | Dev only: the console transport also appends each email as a JSON line there, for you and the e2e helpers. |
 | `MAIL_FROM` | optional (default `NextShop <no-reply@nextshop.local>`) | — | `NextShop <address>` (SSM `mail-from`, which the stack builds from `MailFromAddress`) | Required with `ses` (auth-service won't start without it), so render-env.sh stops the sync without it. The address is the stack's `MailFromAddress` (lowercase): the same value as the SES identity and the instance role's send permission, so the three always match. |
 | `AWS_REGION` | unused | — | the host's region, `ap-south-1` (render-env.sh) | For SES. Credentials come from the instance role, and only auth-service can reach the instance metadata service for them: it has the fixed address `172.30.0.10`, and `bin/imds-guard.sh` blocks every other container. There are no AWS keys anywhere. |
+| `API_DOCS_ENABLED` | unset (on) | unset (on) | unset (off) | `true` or `false`. Serves `GET /api/auth/openapi.json` for the dev Swagger UI ([local-dev.md](local-dev.md#api-docs)). Unset or empty: on unless `NODE_ENV=production`. |
 | `LOG_LEVEL` | `info` (`debug` when digging) | — | `info` (compose) | pino level. |
 | `NODE_ENV` | `development` | `test` (vitest) | `production` (compose) | |
 | `GIT_SHA` | `dev` | — | the commit, from the image | |
@@ -69,6 +70,7 @@ their deploys are switched on.
 | `DATABASE_URL` | `postgres://catalog_user:catalog_dev_password@127.0.0.1:55432/catalog_db` / `postgres://order_user:order_dev_password@127.0.0.1:55432/order_db` | — | `postgres://<role>:<pw>@postgres:5432/<db>` (SSM `catalog-db-password` / `order-db-password`) | Each database is owned by its role. |
 | `AUTH_INTERNAL_URL` | `http://localhost:4000` | — | `http://auth-service:4000` | For `requireUser` / `requireAdmin`. |
 | `PUBLIC_URL` | `http://localhost:3000` | — | SSM `public-url` | For `requireSameOrigin` on writes. |
+| `API_DOCS_ENABLED` | unset (on) | unset (on) | unset (off) | `true` or `false`. Serves `GET /api/catalog/openapi.json` or `/api/orders/openapi.json`, the committed file, for the dev Swagger UI. Unset or empty: on unless `NODE_ENV=production`. |
 | `LOG_LEVEL` | `info` | — | `info` (compose) | |
 | `GIT_SHA` | `dev` | — | the commit, from the image | |
 | `NODE_ENV` | `development` | `test` | `production` (compose) | |

@@ -371,7 +371,14 @@ unchanged ([contracts.md](../contracts.md) §3, [deployment.md](deployment.md)).
   `/internal/*`, `/readyz` and the root `/healthz` are left out.
 - `UPDATE_OPENAPI=1 npm test` rewrites the file. A plain `npm test`, which CI runs, fails when the generated document
   differs from the committed one.
-- The services don't serve it.
+- **Served for the API docs.** While `API_DOCS_ENABLED` is on, each service answers `GET /api/<svc>/openapi.json`
+  with the committed file. The flag defaults to on outside production and to off in production. The route is mounted
+  after the guards and before the routers, so it needs no session. It is `private, no-store` and not in the document
+  itself. Off, the path is like any other unknown one under `/api/<svc>`.
+- **auth-service** has no committed document. Its `GET /api/auth/openapi.json`, behind the same flag, is Better
+  Auth's `openAPI` plugin output, corrected at runtime (auth-service README, "API docs").
+- **Swagger UI.** The dev gateway serves Swagger UI over all three documents at `/api/docs`
+  ([local-dev.md](../local-dev.md#api-docs)). Production gateways don't route `/api/docs`.
 - Recommended shape: each module exports its route definitions (method, path, guard, params, query and body schemas,
   and response schemas by status); the router and the OpenAPI test both read them, so the document can't drift.
 - web-kit validates responses with zod schemas that mirror these shapes (`src/api/catalog.ts`, `src/api/orders.ts`).

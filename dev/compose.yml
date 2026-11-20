@@ -37,6 +37,8 @@ services:
       - "127.0.0.1:3000:3000"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Swagger UI at http://localhost:3000/api/docs (dev only; the services serve their own OpenAPI documents).
+      - ./api-docs:/srv/api-docs:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:

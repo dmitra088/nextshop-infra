@@ -46,6 +46,16 @@
 		reverse_proxy {$DEV_ZONE_UPSTREAM:host.docker.internal:3100}
 	}
 
+	# Dev only: Swagger UI for the three services (dev/api-docs, mounted at /srv/api-docs by dev/compose.yml). Each
+	# service serves its own /api/<service>/openapi.json, which the service routes above already cover.
+	@apiDocs path /api/docs /api/docs/*
+	handle @apiDocs {
+		redir /api/docs /api/docs/ 308
+		uri strip_prefix /api/docs
+		root * /srv/api-docs
+		file_server
+	}
+
 	# Default zone: everything nobody else claims
 	handle {
 		reverse_proxy host.docker.internal:3100
