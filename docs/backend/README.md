@@ -367,6 +367,27 @@ flowchart LR
 | B6 | Frontend | nextshop-infra (`e2e/`, `e2e.yml`) | B2 to B5 run locally | Full suite green locally, plus one green `e2e.yml` run before the cut-over |
 | B7 | Platform with the account owner | nextshop-infra, the AWS account | The base AWS deploy ([deploy.md](../deploy.md)) is done; B1b, B2 and B3 merged (services); B5 and B6 done (cut-over) | Smoke and the production e2e subset green after the cut-over; memory check passed; docs updated |
 
+### Status (2026-11-20)
+
+Each repo commits straight to `main`; this project uses no pull requests.
+
+- **B1 done.** service-kit 0.2.0 is published. catalog-service and order-service pin it; auth-service stays on 0.1.0.
+- **B2 done, except the internal reservation API** (`PUT /internal/stock/reservations/:orderId` and its release). It
+  waits for checkout to move onto order-service, and catalog-service's README lists it under "Not built yet".
+- **B3 paused.** order-service's foundation, cart, wishlist and addresses, and place-order slices are committed locally
+  and not pushed. The order reads and reconciler, returns, tracking and admin slices aren't built.
+- **B4 and B5, catalog part only.** web-kit 0.2.0 adds the catalog-service client, and the storefront's home,
+  `/products`, `/category/...`, `/search` and product pages read catalog-service. Cart, checkout, orders, wishlist,
+  account, returns, tracking and the admin zone still run on web-kit's compiled mock data. These zone changes are on
+  `main` rather than in draft PRs, because deploys are switched off (next point).
+- **B6, catalog part.** `e2e/tests/catalog.spec.ts` checks those pages against the API and catalog_db's product
+  states (low stock, sold out, archived, draft). The whole suite is green locally.
+- **B1b and B7 are paused** with the AWS rollout. The Oracle VM keeps serving the web-only mock-data site:
+  `DEPLOY_ENABLED=false` on auth-service and the four zones, so pushing to `main` doesn't deploy.
+- The four zones, and web-kit's dev dependencies, are on Next.js 16.4.6 for the 16.4.x security fixes.
+
+To run it locally, see [Local setup for backend work](#local-setup-for-backend-work).
+
 ### Checklist
 
 Tick items as they merge, in the phase's nextshop-infra pull request or a docs-only one (docs-only changes skip CI).
@@ -374,24 +395,24 @@ Tick items as they merge, in the phase's nextshop-infra pull request or a docs-o
 
 #### B1: service-kit 0.2.0 (Platform)
 
-- [ ] `toAppError(err)` unwraps `DrizzleQueryError` (SQLSTATE and constraint name on `err.cause`) and maps 23505 to
+- [x] `toAppError(err)` unwraps `DrizzleQueryError` (SQLSTATE and constraint name on `err.cause`) and maps 23505 to
   409 `conflict`, 23503 and 23514 to 422 `constraint_violation`, and 40P01, 40001, 55P03 and 57014 to 503 `db_busy`,
   never echoing Postgres text
-- [ ] Logging: an `err` serializer that drops query params, `x-internal-token` in the redact paths, `isHealthCheck`
+- [x] Logging: an `err` serializer that drops query params, `x-internal-token` in the redact paths, `isHealthCheck`
   also matching `/readyz`, and `maskEmail` (from auth-service's `src/allowlist.ts`) exported for every log line that
   carries an email
-- [ ] `migrate(fn)`: waits for the database, takes an advisory lock, refuses an out-of-order journal, then runs `fn`
+- [x] `migrate(fn)`: waits for the database, takes an advisory lock, refuses an out-of-order journal, then runs `fn`
   (Drizzle's migrator)
-- [ ] `internalAuth()`: compares SHA-256 digests of `X-Internal-Token` with `timingSafeEqual`, fails closed, answers
+- [x] `internalAuth()`: compares SHA-256 digests of `X-Internal-Token` with `timingSafeEqual`, fails closed, answers
   401 `internal_unauthorized`
-- [ ] `serviceClient()`: timeouts and `X-Request-Id` propagation; `X-Internal-Token` only on `/internal/*` calls, and
+- [x] `serviceClient()`: timeouts and `X-Request-Id` propagation; `X-Internal-Token` only on `/internal/*` calls, and
   never a cookie on them
-- [ ] Pagination helpers: `page` and `pageSize` (default 12, max 48, admin max 200), clamping, and
+- [x] Pagination helpers: `page` and `pageSize` (default 12, max 48, admin max 200), clamping, and
   `{items, total, page, pageCount}`
-- [ ] `readinessRouter()`: `GET /readyz` at the app root, own database only, `SELECT 1` with a 2 s timeout
-- [ ] A capped in-memory rate limiter (about 10k keys, TTL sweep) answering 429 `rate_limited`
-- [ ] Tests, including: a wrapped 23505 maps to 409, and a logged `DrizzleQueryError` contains no params
-- [ ] Released as 0.2.0; `bump-kit` run; the catalog-service and order-service pins committed on their phase
+- [x] `readinessRouter()`: `GET /readyz` at the app root, own database only, `SELECT 1` with a 2 s timeout
+- [x] A capped in-memory rate limiter (about 10k keys, TTL sweep) answering 429 `rate_limited`
+- [x] Tests, including: a wrapped 23505 maps to 409, and a logged `DrizzleQueryError` contains no params
+- [x] Released as 0.2.0; `bump-kit` run; the catalog-service and order-service pins committed on their phase
   branches; auth-service's bump discarded or shipped deliberately on its own
 
 #### B1b: infra (Platform)
@@ -411,27 +432,27 @@ Tick items as they merge, in the phase's nextshop-infra pull request or a docs-o
 
 #### B2: catalog-service (Catalog)
 
-- [ ] Schema per database.md: `departments`, `categories` (UNIQUE NULLS NOT DISTINCT
+- [x] Schema per database.md: `departments`, `categories` (UNIQUE NULLS NOT DISTINCT
   `(department_id, parent_id, slug)`), `products` (identity `id`, `stock >= 0`, `compare_at_cents > price_cents`,
   status `draft | active | archived`), `product_colours`, `stock_reservations`, `stock_reservation_items`, and the
   view `product_search`
-- [ ] Migrations committed, with the custom seed migration generated from web-kit's fixture: taxonomy, products 1–72
+- [x] Migrations committed, with the custom seed migration generated from web-kit's fixture: taxonomy, products 1–72
   (`OVERRIDING SYSTEM VALUE`, then `setval`), colours, and starting stock with a few low-stock items. The generator,
   `scripts/generate-seed.mjs`, reads the published web-kit 0.1.0 and also writes the parity fixture. `migrate()` runs
   at startup, and the Dockerfile copies `migrations/`
-- [ ] Public reads with `Cache-Control: public, max-age=30, stale-while-revalidate=60`: `GET /api/catalog/departments`,
+- [x] Public reads with `Cache-Control: public, max-age=30, stale-while-revalidate=60`: `GET /api/catalog/departments`,
   `/products`, `/products/:id` (drafts 404), `/products/batch?ids=` and `/search/refine?q=`, with parity tests against
   web-kit's `runCatalogQuery`
-- [ ] Admin, with `requireAdmin` mounted once and `private, no-store`: `GET` and `POST /admin/products` (lists up to
+- [x] Admin, with `requireAdmin` mounted once and `private, no-store`: `GET` and `POST /admin/products` (lists up to
   `pageSize=200`), `GET` and `PATCH /admin/products/:id` (PATCH never touches stock),
   `POST /admin/products/:id/stock {delta, note}` (409 if stock would go negative), and `GET /admin/stats`
 - [ ] Root `PUT /internal/stock/reservations/:orderId` and `POST /internal/stock/reservations/:orderId/release` behind
   `internalAuth()`, both idempotent, plus a test that `/api/catalog/internal/...` answers 404
-- [ ] `GET /readyz`, `trust proxy` set to `uniquelocal`, and `INTERNAL_API_TOKEN` in the env schema (required in
+- [x] `GET /readyz`, `trust proxy` set to `uniquelocal`, and `INTERNAL_API_TOKEN` in the env schema (required in
   production)
-- [ ] `openapi.json` generated by a test and committed. CI runs the tests against a Postgres service container, runs
+- [x] `openapi.json` generated by a test and committed. CI runs the tests against a Postgres service container, runs
   `drizzle-kit check`, and fails if `drizzle-kit generate` would add files
-- [ ] Docker smoke: the image migrates and seeds an empty database under `--memory=128m` and `GET /readyz` answers
+- [x] Docker smoke: the image migrates and seeds an empty database under `--memory=128m` and `GET /readyz` answers
   200; the service's README no longer says "Skeleton"
 
 #### B3: order-service (Orders)
