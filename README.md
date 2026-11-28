@@ -40,7 +40,7 @@ demo data kept in cookies. Sign-in is real.
   validation, health, auth guards), versioned and pinned exactly by every consumer.
 - **Written contracts.** Routes, ports, env vars, cookies and CI rules live in [docs/contracts.md](docs/contracts.md),
   and CI checks the route table against them.
-- **CI/CD on GitHub Actions.** Every app, service and kit lints, type-checks, tests (Vitest) and builds on each push;
+- **CI/CD on GitHub Actions.** Every app, service and kit lints, type-checks, tests (Vitest) and builds on every pull request;
   this repo's CI runs cfn-lint, actionlint, Caddyfile validation and the route-contract check. One reusable workflow
   builds the image, ships it, health-checks it and rolls back on failure. A daily smoke test checks the live site.
 - **Infrastructure as code.** A CloudFormation stack for CloudFront, EC2 (t4g.small), ECR, S3 backups, SES and SSM
