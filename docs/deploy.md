@@ -211,7 +211,7 @@ line. The full list, with the stack's own parameters, is in
   should get password-reset emails must be verified too: **SES → Identities → Create identity → Email address**, or
   `aws sesv2 create-email-identity --region ap-south-1 --email-identity tester@example.com` in CloudShell. Type every
   address in lowercase: Better Auth stores and mails addresses in lowercase, and SES matches verified addresses
-  exactly, so a tester verified as `Priya.Sharma@gmail.com` never gets the mail sent to `priya.sharma@gmail.com`. Each
+  exactly, so a tester verified as `Alex.Tester@example.com` never gets the mail sent to `alex.tester@example.com`. Each
   tester clicks their link within 24 hours. Leaving the sandbox needs a support request and isn't necessary for 4–5
   people.
 - **Budget.** Its name is generated: under **Billing → Budgets** it's the monthly cost budget with a $25 limit

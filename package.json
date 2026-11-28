@@ -1,6 +1,7 @@
 {
   "name": "nextshop-workspace",
   "private": true,
+  "license": "MIT",
   "description": "Local workspace for the NextShop repos (nextshop-infra is the root; the nested repos are cloned by `npm run clone`).",
   "packageManager": "npm@11.13.0",
   "engines": {

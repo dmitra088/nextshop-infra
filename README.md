@@ -1,5 +1,14 @@
 # NextShop
 
+[![Live demo](https://img.shields.io/website?url=https%3A%2F%2F140-245-254-0.sslip.io&label=live%20demo&up_message=online&down_message=offline)](https://140-245-254-0.sslip.io)
+[![CI](https://github.com/dmitra088/nextshop-infra/actions/workflows/ci.yml/badge.svg)](https://github.com/dmitra088/nextshop-infra/actions/workflows/ci.yml)
+[![Smoke test](https://github.com/dmitra088/nextshop-infra/actions/workflows/smoke.yml/badge.svg)](https://github.com/dmitra088/nextshop-infra/actions/workflows/smoke.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs)
+![Express 5](https://img.shields.io/badge/Express-5-black?logo=express)
+![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+
 NextShop is a demo shop built as **Next.js 16 multi-zone microfrontends** with **Express 5 + PostgreSQL** services,
 all served from one origin. It ports the "Ecommerce Prototype v2" design (22 screens of storefront, checkout and
 account, in light and dark) and adds real sign-in with Better Auth: customers use Google or email and password, and
@@ -9,9 +18,39 @@ CloudFront, deployed by GitHub Actions.
 This repo, **nextshop-infra**, is the workspace root. It holds the local gateway, the AWS stack, the reusable deploy
 workflow, the end-to-end tests, the docs and the helper scripts. The other nine repos are cloned inside it.
 
+**Live demo: [140-245-254-0.sslip.io](https://140-245-254-0.sslip.io)**. It's a demo shop: payments are simulated, and carts and orders are
+demo data kept in cookies. Sign-in is real.
+
+| Home, light theme | Home, dark theme |
+| --- | --- |
+| ![The storefront home page in the light theme](docs/images/home-light.png) | ![The storefront home page in the dark theme](docs/images/home-dark.png) |
+| **Product page** | **Cart** |
+| ![A product page in the dark theme](docs/images/product-dark.png) | ![The cart with one item in it](docs/images/cart-light.png) |
+| **Catalog** | **Admin sign-in** |
+| ![The product catalog](docs/images/catalog-light.png) | ![The admin zone's sign-in page](docs/images/admin-login-light.png) |
+
+## Highlights
+
+- **Four Next.js 16 zones, one origin.** Storefront, checkout, account and admin are separate apps in separate repos.
+  A Caddy gateway routes by path, so every zone shares one session cookie and nothing needs CORS.
+- **Real sign-in.** [Better Auth](https://github.com/dmitra088/nextshop-auth-service) on Express 5 and PostgreSQL: Google or email and
+  password for customers, and a separate admin sign-in.
+- **Shared kits on GitHub Packages.** [`@dmitra088/nextshop-web-kit`](https://github.com/dmitra088/nextshop-web-kit) (theme, chrome, routing,
+  auth helpers) and [`@dmitra088/nextshop-service-kit`](https://github.com/dmitra088/nextshop-service-kit) (env, logging, errors,
+  validation, health, auth guards), versioned and pinned exactly by every consumer.
+- **Written contracts.** Routes, ports, env vars, cookies and CI rules live in [docs/contracts.md](docs/contracts.md),
+  and CI checks the route table against them.
+- **CI/CD on GitHub Actions.** Every app, service and kit lints, type-checks, tests (Vitest) and builds on each push;
+  this repo's CI runs cfn-lint, actionlint, Caddyfile validation and the route-contract check. One reusable workflow
+  builds the image, ships it, health-checks it and rolls back on failure. A daily smoke test checks the live site.
+- **Infrastructure as code.** A CloudFormation stack for CloudFront, EC2 (t4g.small), ECR, S3 backups, SES and SSM
+  secrets, deployed through GitHub's OIDC provider with no stored AWS keys, plus a low-cost Oracle VM target. Runbooks
+  and a cost breakdown are in [docs/](docs).
+- **End-to-end tests.** Playwright contract tests run against the gateway ([e2e/](e2e)).
+
 ## Repos
 
-All ten repos are private.
+All ten repos are public.
 
 | Repo | Folder | What it is | Dev port |
 |---|---|---|---|
@@ -139,3 +178,7 @@ These scripts print what they do and accept `--dry-run` and `--help`.
 
 The root `.gitignore` excludes `packages/`, `zones/` and `services/` (they're separate repos) and the root
 `package-lock.json` (workspace-only install state).
+
+## License
+
+[MIT](LICENSE) © 2026 Debjoy Mitra

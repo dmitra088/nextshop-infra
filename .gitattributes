@@ -8,3 +8,6 @@
 *.webp binary
 *.woff binary
 *.woff2 binary
+
+# The design reference is a single exported HTML file; keep it out of GitHub's language stats.
+design/** linguist-vendored
