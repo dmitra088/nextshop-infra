@@ -209,4 +209,6 @@ Zones only check that it exists (proxy) and forward the whole `Cookie` header to
 - **`release.yml`** (kits)
   - Triggers on tags `v*` and requires the tag to equal `v` + the package version.
   - Builds, tests, and runs `npm publish` to GitHub Packages with `packages: write`.
-- **Dependabot**: monthly, grouped, covering `npm` and `github-actions`. The `better-auth` group includes `auth`.
+- **Dependabot**: monthly, grouped, covering `npm` and `github-actions`. The `better-auth` group includes `auth`. The
+  consumers ignore `@dmitra088/*`: Dependabot can't authenticate to GitHub Packages, and kit versions move only with
+  `scripts/bump-kit.mjs` ([runbooks.md](runbooks.md#release-a-kit-and-roll-it-out)).
