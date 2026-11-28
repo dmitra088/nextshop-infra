@@ -105,7 +105,8 @@ There's no API for this, so it's two minutes of clicking. For each package:
 | `@dmitra088/nextshop-service-kit` | nextshop-auth-service, nextshop-catalog-service, nextshop-order-service |
 
 Granting all eight repos on both packages also works; it's just broader than needed. The publishing repo has access
-already. This access also lets Dependabot resolve the package in those repos.
+already. Dependabot doesn't get this access, so the consumers' `dependabot.yml` ignores `@dmitra088/*`
+([contracts.md](contracts.md#9-ci)).
 
 Without this step the consumers' `npm ci` fails with `403 Forbidden` (or `404`) from `npm.pkg.github.com`.
 
