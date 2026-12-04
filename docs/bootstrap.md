@@ -28,7 +28,7 @@ node scripts/bootstrap-github.mjs
 
 The script:
 
-- creates any of the ten repos that don't exist, **private**, with the description from that repo's `package.json`
+- creates any of the eleven repos that don't exist, **private**, with the description from that repo's `package.json`
   (`nextshop-infra` uses the root `package.json`);
 - sets `nextshop-infra`'s **Actions access** to `user`, so the other private repos owned by dmitra088 may call its
   reusable `deploy-app.yml`:
@@ -172,9 +172,9 @@ gh api -X PUT repos/dmitra088/nextshop-infra/actions/permissions/access -f acces
 
 ## Done when
 
-- All ten repos exist, are private and have `main` pushed.
+- All eleven repos exist, are private and have `main` pushed.
 - Both packages are published at 0.1.0, with the access from step 5.
-- `ci.yml` is green in all ten repos.
+- `ci.yml` is green in all eleven repos.
 - `nextshop-infra`'s Actions access is `user`.
 
 Next: [deploy.md](deploy.md) stands up AWS. Later kit releases follow

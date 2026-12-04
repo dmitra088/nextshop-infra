@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Clones the nine nested NextShop repos into packages/, zones/ and services/ of this nextshop-infra checkout.
+// Clones the ten nested NextShop repos into packages/, zones/, services/ and mobile/ of this nextshop-infra checkout.
 // Folders that already exist are left alone. Run it as `npm run clone` (it needs no node_modules).
 
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
@@ -36,7 +36,7 @@ await runMain(() => {
   const { values, dryRun } = cli({ usage, options: { only: { type: "string" } } });
   const repos = selectRepos(NESTED_REPOS, values.only?.split(","));
 
-  heading(`Cloning NextShop repos into packages/, zones/ and services/${dryRun ? " (dry run)" : ""}`);
+  heading(`Cloning NextShop repos into packages/, zones/, services/ and mobile/${dryRun ? " (dry run)" : ""}`);
   info(`workspace: ${ROOT}`);
 
   if (!ghInstalled()) {

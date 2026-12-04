@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // One-time GitHub setup for NextShop (docs/bootstrap.md, step 1):
-//   1. create the ten private repos under dmitra088 (skipping any that exist), described from each package.json;
+//   1. create the eleven private repos under dmitra088 (skipping any that exist), described from each package.json;
 //   2. set nextshop-infra's Actions access to "user", so the other private repos can call its reusable deploy workflow;
 //   3. print the one manual step: granting the consumer repos Read access to each GitHub Packages package.
 // Read-only checks (does the repo exist? is the package published?) also run in --dry-run.
@@ -27,7 +27,7 @@ import {
 const usage = `
 Usage: node scripts/bootstrap-github.mjs [--dry-run]
 
-Creates the ten private NextShop repos on GitHub if they don't exist, sets nextshop-infra's
+Creates the eleven private NextShop repos on GitHub if they don't exist, sets nextshop-infra's
 Actions access to "user", and prints the manual package-access step.
 
 Options:

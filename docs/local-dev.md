@@ -11,7 +11,7 @@ Everything runs on your PC: the seven apps as Node processes and the gateway plu
 | Docker Desktop | current | WSL 2 backend. It must be **running** before `npm run dev`. |
 | GitHub CLI | current | `gh auth login`. Its token needs `repo` and `read:packages`; check with `gh auth status`. |
 | Git | current | Leave `core.autocrlf` as it is; the repos' `.gitattributes` handle line endings (below). |
-| VS Code | optional | Open `nextshop.code-workspace` to see all ten repos at once. |
+| VS Code | optional | Open `nextshop.code-workspace` to see all eleven repos at once. |
 
 PowerShell and Git Bash both work. Every helper script is Node (`scripts/*.mjs`), so nothing needs bash.
 
@@ -248,9 +248,9 @@ The Google button says "not configured" until auth-service has credentials. To t
 
 ## Making a change and shipping it
 
-The workspace root is the nextshop-infra repo, and each folder under `packages/`, `zones/` and `services/` is a
-separate clone of its own repo (the root's `.gitignore` leaves them out). So git does the right thing as long as you run
-it in the folder you changed. Opening `nextshop.code-workspace` in VS Code shows all ten repos in Source Control, each
+The workspace root is the nextshop-infra repo, and each folder under `packages/`, `zones/` and `services/`, plus
+`mobile/`, is a separate clone of its own repo (the root's `.gitignore` leaves them out). So git does the right thing as long as you run
+it in the folder you changed. Opening `nextshop.code-workspace` in VS Code shows all eleven repos in Source Control, each
 with its own changes, commit box and push.
 
 A change to one zone, for example checkout:
@@ -285,7 +285,7 @@ apart.
 
 **Each developer, once:**
 
-1. The owner adds them as a collaborator on all ten repos (each repo's **Settings → Collaborators**; personal-account
+1. The owner adds them as a collaborator on all eleven repos (each repo's **Settings → Collaborators**; personal-account
    repos have no teams), and checks that both kit packages let them read: the package settings' **Manage access**
    lists them, or the package inherits access from its repository.
 2. `gh auth login`, then `gh auth refresh -s read:packages`: the default login lacks the scope `npm install` needs for

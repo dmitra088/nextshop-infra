@@ -2,6 +2,7 @@
 /packages/
 /zones/
 /services/
+/mobile/
 
 # Workspace-only install state: each repo commits its own lockfile instead.
 /package-lock.json

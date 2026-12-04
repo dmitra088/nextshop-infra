@@ -16,7 +16,7 @@ admins sign in at `/admin/login`. It's sized for a handful of users and runs on 
 CloudFront, deployed by GitHub Actions.
 
 This repo, **nextshop-infra**, is the workspace root. It holds the local gateway, the AWS stack, the reusable deploy
-workflow, the end-to-end tests, the docs and the helper scripts. The other nine repos are cloned inside it.
+workflow, the end-to-end tests, the docs and the helper scripts. The other ten repos are cloned inside it.
 
 **Live demo: [140-245-254-0.sslip.io](https://140-245-254-0.sslip.io)**. It's a demo shop: payments are simulated, and carts and orders are
 demo data kept in cookies. Sign-in is real.
@@ -40,17 +40,19 @@ demo data kept in cookies. Sign-in is real.
   validation, health, auth guards), versioned and pinned exactly by every consumer.
 - **Written contracts.** Routes, ports, env vars, cookies and CI rules live in [docs/contracts.md](docs/contracts.md),
   and CI checks the route table against them.
-- **CI/CD on GitHub Actions.** Every app, service and kit lints, type-checks, tests (Vitest) and builds on every pull request;
+- **CI/CD on GitHub Actions.** Every app, service and kit lints, type-checks, tests (Vitest; Jest in the mobile app) and builds on every pull request;
   this repo's CI runs cfn-lint, actionlint, Caddyfile validation and the route-contract check. One reusable workflow
   builds the image, ships it, health-checks it and rolls back on failure. A daily smoke test checks the live site.
 - **Infrastructure as code.** A CloudFormation stack for CloudFront, EC2 (t4g.small), ECR, S3 backups, SES and SSM
   secrets, deployed through GitHub's OIDC provider with no stored AWS keys, plus a low-cost Oracle VM target. Runbooks
   and a cost breakdown are in [docs/](docs).
 - **End-to-end tests.** Playwright contract tests run against the gateway ([e2e/](e2e)).
+- **A React Native app on the same APIs.** [nextshop-mobile](https://github.com/dmitra088/nextshop-mobile) (Expo SDK 58,
+  iOS and Android) signs in with auth-service, reads catalog-service, and keeps its cart and orders on the device.
 
 ## Repos
 
-All ten repos are public.
+All eleven repos are public.
 
 | Repo | Folder | What it is | Dev port |
 |---|---|---|---|
@@ -64,6 +66,7 @@ All ten repos are public.
 | [nextshop-auth-service](https://github.com/dmitra088/nextshop-auth-service) | `services/auth-service` | Better Auth on Express: sessions, Google and email sign-in, reset mail, admin CLI | 4000 |
 | [nextshop-catalog-service](https://github.com/dmitra088/nextshop-catalog-service) | `services/catalog-service` | Skeleton; replaces the mock catalog in Phase 2 | 4001 |
 | [nextshop-order-service](https://github.com/dmitra088/nextshop-order-service) | `services/order-service` | Skeleton; replaces the order cookies in Phase 2 | 4002 |
+| [nextshop-mobile](https://github.com/dmitra088/nextshop-mobile) | `mobile` | React Native app (Expo SDK 58) for iOS and Android: sign-in and catalog on auth-service and catalog-service, the rest on device mock data | 8081 (Metro) |
 
 The two kits are published to GitHub Packages and pinned exactly by their consumers. Inside this workspace npm links
 them from `packages/` instead, so kit changes show up in the zones without a release.
@@ -94,6 +97,8 @@ Locally the same route table runs in Caddy on Docker (:3000) and points at the a
 - **Crossing zones is a full page load** (`ZoneLink` renders a plain `<a>`); links inside a zone use `next/link`.
 - **Zones never call each other.** Their server code calls auth-service over the internal network.
 - **Phase 1 data is demo cookies** (cart, wishlist, checkout progress, placed orders) over a mock catalog.
+- **The mobile app** (`mobile/`) calls the same gateway: `/api/auth` with a session cookie it keeps in the device
+  keychain and `/api/catalog` for the catalog. Its cart, saved items, checkout and orders are on-device mock data.
 
 More in [docs/architecture.md](docs/architecture.md).
 
@@ -103,7 +108,7 @@ You need **Node 24** (see `.nvmrc`) with npm 11, **Docker Desktop running**, and
 (`gh auth login`; its token has the `read:packages` scope npm needs).
 
 ```sh
-# 1. Starting from a fresh clone of nextshop-infra? Clone the other nine repos into it.
+# 1. Starting from a fresh clone of nextshop-infra? Clone the other ten repos into it.
 gh repo clone dmitra088/nextshop-infra nextshop
 cd nextshop
 npm run clone
@@ -121,6 +126,9 @@ npm run dev
 
 Open **http://localhost:3000**. The API docs (Swagger UI for auth-service, catalog-service and order-service) are at
 **http://localhost:3000/api/docs**. Stop with Ctrl+C, then `npm run gateway:down` to stop the containers.
+
+The React Native app in `mobile/` isn't an npm workspace: it has its own install and development build, described in
+[its README](https://github.com/dmitra088/nextshop-mobile#run-it).
 
 To sign in as an admin, create one with `npm run admin:create -- --email you@example.com --name "Your Name"` (it asks
 for the password). Password-reset emails are printed by auth-service and, with `MAIL_OUTBOX_FILE=.mail/outbox.jsonl` in
@@ -141,7 +149,7 @@ its `.env`, saved to `services/auth-service/.mail/outbox.jsonl`. Google sign-in 
 | `npm run pull` | Fast-forwards every repo that has no local changes (`scripts/repos.mjs`) |
 | `npm run lock-sync` | Regenerates each nested repo's own lockfile against GitHub Packages (`scripts/lock-sync.mjs`) |
 | `node scripts/bump-kit.mjs web-kit 0.2.0` | Pins every consumer to a released kit version, then lock-syncs them |
-| `node scripts/bootstrap-github.mjs` | One-time: creates the ten repos and sets Actions access |
+| `node scripts/bootstrap-github.mjs` | One-time: creates the eleven repos and sets Actions access |
 | `node scripts/set-repo-vars.mjs` | Turns on `DEPLOY_ENABLED` for the deployable repos |
 
 These scripts print what they do and accept `--dry-run` and `--help`.
@@ -174,9 +182,9 @@ These scripts print what they do and accept `--dry-run` and `--help`.
 | `scripts/` | Cross-platform Node helpers (clone, bootstrap, lock-sync, kit bumps, repo variables, routes check) |
 | `design/` | Reference copy of `Ecommerce Prototype v2.dc.html` |
 | `docs/` | Everything above |
-| `nextshop.code-workspace` | Opens all ten repos in one VS Code window |
+| `nextshop.code-workspace` | Opens all eleven repos in one VS Code window |
 
-The root `.gitignore` excludes `packages/`, `zones/` and `services/` (they're separate repos) and the root
+The root `.gitignore` excludes `packages/`, `zones/`, `services/` and `mobile/` (they're separate repos) and the root
 `package-lock.json` (workspace-only install state).
 
 ## License

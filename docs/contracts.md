@@ -16,6 +16,7 @@ The rules every NextShop repo follows. If code and this file disagree, fix one o
 | nextshop-auth-service | `services/auth-service` | `nextshop-auth-service` | 4000 | 4000 |
 | nextshop-catalog-service | `services/catalog-service` | `nextshop-catalog-service` | 4001 | 4000 |
 | nextshop-order-service | `services/order-service` | `nextshop-order-service` | 4002 | 4000 |
+| nextshop-mobile | `mobile` | `nextshop-mobile` | Metro 8081 | — |
 
 Postgres listens on **`127.0.0.1:55432`** in local dev, because native PostgreSQL services on this PC hold 5432 and 5433.
 In production it's `postgres:5432` on the compose network.

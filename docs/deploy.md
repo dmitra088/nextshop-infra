@@ -10,7 +10,7 @@ from the console; after that GitHub Actions updates it. No AWS CLI is needed on 
 
 Before you start:
 
-- The GitHub side is done ([bootstrap.md](bootstrap.md)): ten repos, published kits, green CI.
+- The GitHub side is done ([bootstrap.md](bootstrap.md)): eleven repos, published kits, green CI.
 - The Google OAuth client exists ([google-oauth.md](google-oauth.md)). Keep its client ID and secret at hand for step 3.
 - The AWS account is a **classic** one: the console's top bar has a **Region selector**. Accounts opened through AWS's
   newer sign-up ("Sign up for AWS (new)", where the console is organised in projects) are pinned to one Region by an

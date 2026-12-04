@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Day-to-day git across the ten NextShop repos: `npm run status` shows every repo's branch, how far it is from its
+// Day-to-day git across the eleven NextShop repos: `npm run status` shows every repo's branch, how far it is from its
 // upstream and its uncommitted changes; `npm run pull` fast-forwards them all. Each folder is its own git repo, so a
 // plain `git status` at the workspace root only ever shows nextshop-infra.
 

@@ -13,7 +13,7 @@ export const OWNER = "dmitra088";
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 /**
- * The ten NextShop repos. `folder` is relative to ROOT. `description` is only a fallback for when the repo's
+ * The eleven NextShop repos. `folder` is relative to ROOT. `description` is only a fallback for when the repo's
  * package.json isn't on disk yet (bootstrap-github prefers the package.json description).
  * `deploy`: true = deployable now (DEPLOY_ENABLED), "phase2" = deploys once the Phase 2 backend lands.
  */
@@ -89,9 +89,16 @@ export const REPOS = [
     deploy: "phase2",
     description: "NextShop order-service (Express 5 + PostgreSQL).",
   },
+  {
+    name: "nextshop-mobile",
+    folder: "mobile",
+    kind: "app",
+    deploy: false,
+    description: "NextShop mobile app for iOS and Android (Expo SDK 58, React Native).",
+  },
 ];
 
-/** The nine repos that live in packages/, zones/ and services/. */
+/** The ten repos nested in the workspace: packages/, zones/, services/ and mobile/. */
 export const NESTED_REPOS = REPOS.filter((repo) => repo.folder !== ".");
 
 /**

@@ -9,7 +9,8 @@
     { "name": "admin", "path": "zones/admin" },
     { "name": "auth-service", "path": "services/auth-service" },
     { "name": "catalog-service", "path": "services/catalog-service" },
-    { "name": "order-service", "path": "services/order-service" }
+    { "name": "order-service", "path": "services/order-service" },
+    { "name": "mobile", "path": "mobile" }
   ],
   "settings": {
     "git.repositoryScanMaxDepth": 2,
