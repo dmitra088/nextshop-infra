@@ -20,7 +20,9 @@ Phase 1 shipped the whole UI on mock data:
 - Orders never change status, returns aren't saved, the address book is derived from the checkout cookie and past
   orders, and every signed-in user sees the same two seed orders (`SEED_ORDERS` in `commerce/orders.ts`).
 - catalog-service and order-service are skeletons: one route each that answers 501, draft Drizzle schemas, no
-  migrations. (Since then their schemas, migrations and the catalog seed have landed: the first slices of B2 and B3.)
+  migrations. (Since then catalog-service has been built: B2 is done except the internal reservation API, and the
+  storefront's catalog pages read it. order-service has its schema and migrations, the start of B3. The status under
+  [Phases](#phases) has the detail.)
 
 The backend makes this real. catalog-service owns the catalog and stock in `catalog_db`, order-service owns carts,
 orders and returns in `order_db`, and the zones read and write through them. Of the Phase 1 commerce cookies only
