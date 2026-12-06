@@ -967,9 +967,10 @@ Read first: integration.md's coverage table and "e2e helper", and deployment.md'
    timeout:
    1. Check out nextshop-infra at the dispatched ref, then run `actions/setup-node` with node 24 and
       `package-manager-cache: false` (there's no root lockfile, as in `ci.yml`).
-   2. Run `npm run clone` with `GH_TOKEN: ${{ secrets.WORKSPACE_READ_TOKEN }}`. Then switch each nested repo to the
-      `branch` input when `git ls-remote --exit-code --heads origin "$BRANCH"` finds it; the others stay on `main`.
-      Pass the input through `env`, not straight into the script.
+   2. Run `npm run clone` with `GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}`: the nested repos are public, so the workflow's
+      own token can clone them. Then switch each nested repo to the `branch` input when
+      `git ls-remote --exit-code --heads origin "$BRANCH"` finds it; the others stay on `main`. Pass the input through
+      `env`, not straight into the script.
    3. Run `npm install` with `NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}`.
    4. Generate `BETTER_AUTH_SECRET` and the e2e passwords with `openssl rand`, mask them (`::add-mask::`), and export
       them to `$GITHUB_ENV` along with `MAIL_OUTBOX_FILE=.mail/outbox.jsonl` and `DEMO_ORDERS_ENABLED=true`.
@@ -980,10 +981,11 @@ Read first: integration.md's coverage table and "e2e helper", and deployment.md'
    7. Run `npx playwright install --with-deps chromium`, then `npm run e2e`.
    8. On failure, upload `e2e/test-results/` and the dev log as artifacts.
 8. **One-time setup for `e2e.yml`** (account owner):
-   - the repository secret `WORKSPACE_READ_TOKEN`, a fine-grained token with read-only Contents access to the nine
-     nested repos (nextshop-infra's `GITHUB_TOKEN` can't read other private repos);
    - nextshop-infra added with Read access under service-kit's **Manage Actions access**, as it already is for web-kit.
      auth-service still pins service-kit 0.1.0, which the workspace install then fetches from GitHub Packages.
+   - no token for the nested repos while they're public. If one goes private again, add the repository secret
+     `WORKSPACE_READ_TOKEN`, a fine-grained token with read-only Contents access to the ten nested repos, and use it as
+     `GH_TOKEN` in step 2.
 9. **Docs**: `e2e/README.md` (the new specs, variables, workflow and the production command) and the tooling rows in
    [env-matrix.md](../env-matrix.md): `E2E_CUSTOMER2_EMAIL`, `E2E_CUSTOMER2_PASSWORD`, `E2E_PROD_ORDER`,
    `TEST_DATABASE_ADMIN_URL` and `WEB_KIT_LIVE_API`.
