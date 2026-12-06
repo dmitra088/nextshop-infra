@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // One-time GitHub setup for NextShop (docs/bootstrap.md, step 1):
-//   1. create the eleven private repos under dmitra088 (skipping any that exist), described from each package.json;
-//   2. set nextshop-infra's Actions access to "user", so the other private repos can call its reusable deploy workflow;
+//   1. create the eleven repos under dmitra088, private (skipping any that exist), described from each package.json;
+//      make each one public when it's ready, as all of NextShop's are now;
+//   2. while nextshop-infra is private, set its Actions access to "user", so the other private repos can call its
+//      reusable deploy workflow (a public repo's reusable workflows need no setting, and GitHub refuses one);
 //   3. print the one manual step: granting the consumer repos Read access to each GitHub Packages package.
 // Read-only checks (does the repo exist? is the package published?) also run in --dry-run.
 
@@ -27,8 +29,8 @@ import {
 const usage = `
 Usage: node scripts/bootstrap-github.mjs [--dry-run]
 
-Creates the eleven private NextShop repos on GitHub if they don't exist, sets nextshop-infra's
-Actions access to "user", and prints the manual package-access step.
+Creates the eleven NextShop repos on GitHub (private) if they don't exist, sets nextshop-infra's
+Actions access to "user" while it's private, and prints the manual package-access step.
 
 Options:
   --dry-run    Check what exists and print what would change; change nothing.
@@ -83,15 +85,16 @@ await runMain(() => {
     if (login && login !== OWNER) warn(`the repos are created under ${OWNER}, but gh is logged in as ${login}.`);
   }
 
-  heading("1. Private repos");
+  heading("1. Repos");
+  let infraIsPublic = false;
   for (const repo of REPOS) {
     const description = descriptionOf(repo);
     const { state, isPrivate, isEmpty, error } = repoState(repo.name, online);
     if (state === "present") {
+      if (repo.name === "nextshop-infra") infraIsPublic = !isPrivate;
       info(
-        `exists   ${OWNER}/${repo.name}${isPrivate ? "" : "  (PUBLIC!)"}${isEmpty ? "  (empty, nothing pushed yet)" : ""}`
+        `exists   ${OWNER}/${repo.name}  (${isPrivate ? "private" : "public"})${isEmpty ? "  (empty, nothing pushed yet)" : ""}`
       );
-      if (!isPrivate) warn(`${repo.name} is public; NextShop's repos are meant to be private.`);
       continue;
     }
     if (state === "unknown" && !dryRun) {
@@ -109,16 +112,20 @@ await runMain(() => {
     }
   }
 
-  heading('2. nextshop-infra Actions access -> "user" (lets the app repos call deploy-app.yml)');
-  const accessPath = `repos/${OWNER}/nextshop-infra/actions/permissions/access`;
-  const put = gh(["api", "-X", "PUT", accessPath, "-f", "access_level=user"], { dryRun });
-  if (put.status !== 0) {
-    warn("setting the Actions access level failed (the repo must exist and be private).");
-    failures += 1;
-  } else if (!dryRun) {
-    const level = probe("gh", ["api", accessPath, "--jq", ".access_level"]).stdout;
-    info(`access_level is now: ${level || "(unknown)"}`);
-    if (level !== "user") failures += 1;
+  heading("2. nextshop-infra Actions access (lets the app repos call deploy-app.yml)");
+  if (infraIsPublic) {
+    info("nextshop-infra is public, so any repo can call its reusable workflows; there's no access level to set.");
+  } else {
+    const accessPath = `repos/${OWNER}/nextshop-infra/actions/permissions/access`;
+    const put = gh(["api", "-X", "PUT", accessPath, "-f", "access_level=user"], { dryRun });
+    if (put.status !== 0) {
+      warn("setting the Actions access level failed (the repo must exist and be private).");
+      failures += 1;
+    } else if (!dryRun) {
+      const level = probe("gh", ["api", accessPath, "--jq", ".access_level"]).stdout;
+      info(`access_level is now: ${level || "(unknown)"}`);
+      if (level !== "user") failures += 1;
+    }
   }
 
   heading("3. MANUAL: package access for GitHub Actions (no API exists for this)");

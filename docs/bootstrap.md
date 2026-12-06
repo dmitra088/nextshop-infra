@@ -8,7 +8,7 @@ can pass.
 1. create the 11 repos (script)        5. MANUAL: package access (both packages)
 2. push nextshop-infra                 6. lock-sync the consumers
 3. push the two kits                   7. push the consumers, run CI
-4. tag v0.1.0 → release.yml publishes  8. check nextshop-infra's Actions access is "user"
+4. tag v0.1.0 → release.yml publishes  8. private infra only: Actions access is "user"
 ```
 
 ## 0. Before you start
@@ -29,10 +29,12 @@ node scripts/bootstrap-github.mjs
 The script:
 
 - creates any of the eleven repos that don't exist, **private**, with the description from that repo's `package.json`
-  (`nextshop-infra` uses the root `package.json`);
-- sets `nextshop-infra`'s **Actions access** to `user`, so the other private repos owned by dmitra088 may call its
-  reusable `deploy-app.yml`:
-  `gh api -X PUT repos/dmitra088/nextshop-infra/actions/permissions/access -f access_level=user`;
+  (`nextshop-infra` uses the root `package.json`). Make each one public when it's ready: all of NextShop's repos are;
+- while `nextshop-infra` is private, sets its **Actions access** to `user`, so the other private repos owned by
+  dmitra088 may call its reusable `deploy-app.yml`:
+  `gh api -X PUT repos/dmitra088/nextshop-infra/actions/permissions/access -f access_level=user`.
+  A public `nextshop-infra` needs nothing: any repo may call a public repo's reusable workflows, and GitHub refuses
+  the setting there (HTTP 422, "Access policy only applies to internal and private repositories");
 - prints the manual package-access step (step 5) and whether each package is published yet.
 
 It's safe to re-run: existing repos are left alone.
@@ -159,7 +161,8 @@ one CI run afterwards.
 
 ## 8. Check nextshop-infra's Actions access
 
-Step 1 already set it, but confirm it, because every app's deploy depends on it:
+Only while `nextshop-infra` is private; a public one has no access setting (step 1). Step 1 already set it, but
+confirm it, because every app's deploy depends on it:
 
 ```sh
 gh api repos/dmitra088/nextshop-infra/actions/permissions/access
@@ -175,10 +178,10 @@ gh api -X PUT repos/dmitra088/nextshop-infra/actions/permissions/access -f acces
 
 ## Done when
 
-- All eleven repos exist, are private and have `main` pushed.
+- All eleven repos exist and have `main` pushed.
 - Both packages are published at 0.1.0, with the access from step 5.
 - `ci.yml` is green in all eleven repos.
-- `nextshop-infra`'s Actions access is `user`.
+- `nextshop-infra`'s Actions access is `user`, if it's private.
 
 Next: [deploy.md](deploy.md) stands up AWS. Later kit releases follow
 [runbooks.md](runbooks.md#release-a-kit-and-roll-it-out).
