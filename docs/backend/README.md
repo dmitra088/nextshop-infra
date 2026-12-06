@@ -603,8 +603,8 @@ Phase: B1
 - Start from the latest `main` (`git switch main && git pull`, then `git switch -c <branch>`), and rebase onto
   `origin/main` before you open or update a pull request.
 - A teammate reviews and squash-merges. Nobody merges their own pull request, and the implementing session merges
-  none. GitHub Free can't enforce this on private repos, so it's a team rule
-  ([local-dev.md](../local-dev.md#working-as-a-team)).
+  none. GitHub can't enforce who merges (branch protection could require a teammate's approval, but it isn't
+  switched on), so it's a team rule ([local-dev.md](../local-dev.md#working-as-a-team)).
 - Open the B5 zone pull requests as drafts (`gh pr create --draft`); GitHub refuses to merge a draft, so none can land
   before the cut-over window.
 - auth-service is out of scope, apart from the deliberate service-kit bump described under

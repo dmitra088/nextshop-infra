@@ -267,8 +267,8 @@ gh pr create --fill                   # CI runs on the pull request
 gh pr merge --squash --delete-branch  # once CI is green; the push to main deploys checkout (when DEPLOY_ENABLED is on)
 ```
 
-- GitHub Free has no branch protection for private repos, so nothing stops a direct push to `main`. CI runs only on
-  pull requests, though, so use them.
+- Nothing stops a direct push to `main`: no repo has branch protection switched on (GitHub Free offers it in public
+  repos). CI runs only on pull requests, though, so use them.
 - **A new dependency:** run `npm install <pkg> -w zones/checkout` at the root, then
   `npm run lock-sync -- --only checkout`, and commit `package.json` and `package-lock.json` together. The root lockfile
   isn't committed, so without lock-sync the repo's own lockfile goes stale and CI's `npm ci` fails.
@@ -305,9 +305,9 @@ apart.
 
 **Who changes what.** The repos follow the site's areas, so most tasks stay inside one zone or service and four people
 rarely collide. To route reviews, add `.github/CODEOWNERS` to a repo and GitHub requests the owner's review
-automatically. GitHub Free can't *require* reviews or block direct pushes to `main` in private repos (that needs GitHub
-Team or public repos), so "no direct pushes to main" is a team rule. web-kit and service-kit affect every app: review
-their changes carefully, and let one person own kit releases.
+automatically. Nothing *requires* reviews or blocks direct pushes to `main`: no repo has branch protection switched on
+(GitHub Free offers it in public repos), so "no direct pushes to main" is a team rule. web-kit and service-kit affect
+every app: review their changes carefully, and let one person own kit releases.
 
 **A task that spans repos** (say a new web-kit component used by checkout and account):
 

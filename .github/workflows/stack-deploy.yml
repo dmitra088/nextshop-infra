@@ -1,5 +1,5 @@
 # Applies aws/stack.yaml to the existing "nextshop" stack: create a change set, print it, execute it.
-# Run it by hand from main; clicking "Run workflow" is the approval (GitHub Free private repos have no environment
+# Run it by hand from main; clicking "Run workflow" is the approval (the job has no environment with required
 # reviewers). Parameters keep their current values (`aws cloudformation deploy` reuses them), so a parameter added
 # to the template needs a Default.
 name: stack-deploy
