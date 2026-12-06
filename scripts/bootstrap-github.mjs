@@ -131,7 +131,7 @@ await runMain(() => {
   heading("3. MANUAL: package access for GitHub Actions (no API exists for this)");
   info("After each kit's first release (push the kit, tag v0.1.0, release.yml publishes), open the package's");
   info('settings -> "Manage Actions access" -> "Add repository" -> pick the repos below -> Role: Read.');
-  info("This also lets Dependabot resolve the package.");
+  info("Dependabot doesn't get this access, so the consumers' dependabot.yml ignores @dmitra088/*.");
   for (const [kit, { pkg, actionsAccess }] of Object.entries(KITS)) {
     const name = pkg.split("/")[1];
     info("");
