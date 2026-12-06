@@ -1,11 +1,11 @@
 # GitHub bootstrap (one time)
 
-This takes the ten local repos to GitHub with green CI. The order matters: the eight consumer repos install the kits
+This takes the eleven local repos to GitHub with green CI. The order matters: the eight consumer repos install the kits
 from GitHub Packages, so the kits must be **published** and the consumers **granted access** before the consumers' CI
 can pass.
 
 ```
-1. create the 10 repos (script)        5. MANUAL: package access (both packages)
+1. create the 11 repos (script)        5. MANUAL: package access (both packages)
 2. push nextshop-infra                 6. lock-sync the consumers
 3. push the two kits                   7. push the consumers, run CI
 4. tag v0.1.0 → release.yml publishes  8. check nextshop-infra's Actions access is "user"
@@ -153,6 +153,9 @@ Pushing `main` does trigger `deploy.yml`, but its job is skipped until the repo 
 
 Run nextshop-infra's CI the same way (`gh workflow run ci.yml -R dmitra088/nextshop-infra`); its routes contract check
 needs the web-kit access from step 5.
+
+`mobile` (nextshop-mobile) uses neither kit, so it can go up at any point in the same way (`.gitattributes` first), with
+one CI run afterwards.
 
 ## 8. Check nextshop-infra's Actions access
 

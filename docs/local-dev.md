@@ -20,7 +20,7 @@ PowerShell and Git Bash both work. Every helper script is Node (`scripts/*.mjs`)
 ```sh
 gh repo clone dmitra088/nextshop-infra nextshop
 cd nextshop
-npm run clone                                  # the nine nested repos, via gh repo clone
+npm run clone                                  # the ten nested repos, via gh repo clone
 
 export NODE_AUTH_TOKEN=$(gh auth token)        # PowerShell: $env:NODE_AUTH_TOKEN = gh auth token
 npm install                                    # all workspaces; npm links the kits from packages/

@@ -713,7 +713,7 @@ Then:
 
 ```sh
 npm run pull      # every repo up to date (fast-forward only)
-npm run status    # branches and uncommitted changes in all ten repos
+npm run status    # branches and uncommitted changes in all eleven repos
 npm run dev       # builds the kits, starts Caddy and Postgres in Docker, runs the seven apps and the kits in watch mode
 ```
 

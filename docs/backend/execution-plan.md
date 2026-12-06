@@ -1121,7 +1121,7 @@ evidence ticks each item:
 
 | README item | Evidence |
 |---|---|
-| Every box ticked, every pull request merged | The README checklist; `npm run status` shows no unpushed work in the ten repos |
+| Every box ticked, every pull request merged | The README checklist; `npm run status` shows no unpushed work in the eleven repos |
 | Kits 0.2.0 published and pinned; auth-service unchanged or bumped on its own | B1 and B4 acceptance; auth-service's `package.json` still pins 0.1.0, or its deliberate pull request |
 | Services live, health reports the SHA, healthchecks pass on `/readyz` | B7 steps 3 and 4; `dc ps` shows both services healthy |
 | Endpoints behave as api.md says; `openapi.json` current | The B2 and B3 test tables; `test/openapi.test.ts` in both CIs |
