@@ -12,8 +12,9 @@
 NextShop is a demo shop built as **Next.js 16 multi-zone microfrontends** with **Express 5 + PostgreSQL** services,
 all served from one origin. It ports the "Ecommerce Prototype v2" design (22 screens of storefront, checkout and
 account, in light and dark) and adds real sign-in with Better Auth: customers use Google or email and password, and
-admins sign in at `/admin/login`. It's sized for a handful of users and runs on one small EC2 instance behind
-CloudFront, deployed by GitHub Actions.
+admins sign in at `/admin/login`. It's sized for a handful of users and built for one small EC2 instance behind
+CloudFront, deployed by GitHub Actions. Until that AWS stack is up, the live demo runs on a single Oracle Cloud VM
+([deploy/vps/](deploy/vps/README.md)).
 
 This repo, **nextshop-infra**, is the workspace root. It holds the local gateway, the AWS stack, the reusable deploy
 workflow, the end-to-end tests, the docs and the helper scripts. The other ten repos are cloned inside it.
@@ -72,6 +73,10 @@ The two kits are published to GitHub Packages and pinned exactly by their consum
 them from `packages/` instead, so kit changes show up in the zones without a release.
 
 ## Architecture
+
+The diagram shows the AWS design. The live demo runs the same Compose stack on one Oracle Cloud VM for now, with no
+CloudFront: Caddy there terminates TLS itself, and Postgres keeps its data and nightly dumps on the VM's own disk
+([deploy/vps/README.md](deploy/vps/README.md)).
 
 ```
 Browser
@@ -150,7 +155,7 @@ its `.env`, saved to `services/auth-service/.mail/outbox.jsonl`. Google sign-in 
 | `npm run lock-sync` | Regenerates each nested repo's own lockfile against GitHub Packages (`scripts/lock-sync.mjs`) |
 | `node scripts/bump-kit.mjs web-kit 0.2.0` | Pins every consumer to a released kit version, then lock-syncs them |
 | `node scripts/bootstrap-github.mjs` | One-time: creates the eleven repos and sets Actions access |
-| `node scripts/set-repo-vars.mjs` | Turns on `DEPLOY_ENABLED` for the deployable repos |
+| `node scripts/set-repo-vars.mjs` | Turns on `DEPLOY_ENABLED` for the deployable repos; read [Pause deploys](docs/runbooks.md#pause-deploys) first |
 
 These scripts print what they do and accept `--dry-run` and `--help`.
 
@@ -165,9 +170,10 @@ These scripts print what they do and accept `--dry-run` and `--help`.
 | [docs/screens.md](docs/screens.md) | You're working on a screen: route, zone, design lines, monolith source |
 | [docs/google-oauth.md](docs/google-oauth.md) | You're creating or changing the Google sign-in client |
 | [docs/bootstrap.md](docs/bootstrap.md) | You're creating the GitHub repos and publishing the kits for the first time |
-| [docs/deploy.md](docs/deploy.md) | You're standing up AWS or deploying, rolling back, or adding a domain |
+| [docs/deploy.md](docs/deploy.md) | You're standing up AWS, or deploying, rolling back or adding a domain there |
+| [deploy/vps/README.md](deploy/vps/README.md) | You're working on the live demo's VM: its setup, deploys, secrets and backups |
 | [docs/aws-cost.md](docs/aws-cost.md) | You want to know what AWS costs, or to tear it all down |
-| [docs/runbooks.md](docs/runbooks.md) | Something needs doing in production: admins, secrets, backups, logs, memory |
+| [docs/runbooks.md](docs/runbooks.md) | Something needs doing on the AWS host: admins, secrets, backups, logs, memory |
 | [docs/backend/README.md](docs/backend/README.md) | You're building the backend (Phase 2): API and DB design, frontend switch-over, AWS rollout, phase plan |
 
 ## What's in this repo
@@ -175,7 +181,7 @@ These scripts print what they do and accept `--dry-run` and `--help`.
 | Path | Contents |
 |---|---|
 | `dev/` | Local gateway: `compose.yml` (Caddy + Postgres), `Caddyfile`, Postgres init scripts, and `api-docs/` (the Swagger UI page at `/api/docs`) |
-| `deploy/` | Production compose file, Caddyfile and host scripts (`deploy.sh`, backups, restore) |
+| `deploy/` | Production compose file, Caddyfile and host scripts (`deploy.sh`, backups, restore), and `vps/` for the live demo's VM |
 | `aws/` | `stack.yaml` (CloudFormation) and the CloudShell secrets script |
 | `.github/workflows/` | CI (cfn-lint, Caddyfile validation, routes contract check), the reusable `deploy-app.yml`, stack deploy, host sync, smoke tests |
 | `e2e/` | Playwright tests |

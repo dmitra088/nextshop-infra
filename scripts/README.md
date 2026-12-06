@@ -13,7 +13,7 @@ because Windows won't spawn `npm.cmd` without a shell).
 | `lock-sync.mjs` (`npm run lock-sync`) | Regenerates each nested repo's own `package-lock.json` against GitHub Packages | [bootstrap.md](../docs/bootstrap.md#6-lock-sync-the-consumers) |
 | `bump-kit.mjs <web-kit\|service-kit> <version>` | Pins every consumer to a released kit version, then lock-syncs them | [runbooks.md](../docs/runbooks.md#release-a-kit-and-roll-it-out) |
 | `set-repo-vars.mjs` | Sets `DEPLOY_ENABLED` on the deployable repos (`--phase2`, `--disable`) | [deploy.md](../docs/deploy.md#7-turn-on-deploys) |
-| `check-routes.mjs` | Checks both Caddyfiles against web-kit's `ZONES` / `SERVICES` (infra CI) | [architecture.md](../docs/architecture.md#gateway-caddy) |
+| `check-routes.mjs` | Checks the three Caddyfiles (dev, AWS, VM) against web-kit's `ZONES` / `SERVICES` (infra CI) | [architecture.md](../docs/architecture.md#gateway-caddy) |
 | `mock-data.mjs` (`npm run db:mock`) | Local dev only: fills `order_db` with mock orders, returns, carts, wishlists and addresses, and `catalog_db` with the matching stock reservations plus a draft, an archived and an out-of-stock product (`--reset` wipes and refills, `--user <email>` adds your own account); refuses databases that aren't on this machine | [database.md](../docs/backend/database.md#local-mock-data) |
 
 Every script above except `check-routes.mjs` and `mock-data.mjs` prints each command before running it and accepts:

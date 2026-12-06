@@ -40,7 +40,7 @@ It is deliberately not imported from web-kit, so drift between web-kit, the Cadd
 
 | Variable | Default | Use |
 |---|---|---|
-| `E2E_BASE_URL` | `http://localhost:3000` | Where the gateway is. Pointing it at CloudFront skips the zone-port and outbox checks. |
+| `E2E_BASE_URL` | `http://localhost:3000` | Where the gateway is. Pointing it anywhere but localhost (the live site, say) skips the zone-port checks, the catalog-service and order-service health checks, and all of `catalog.spec.ts` and `api-docs.spec.ts`. |
 | `E2E_CUSTOMER_EMAIL`, `E2E_CUSTOMER_PASSWORD` | unset | An allowlisted customer with a password, for `sessions.spec.ts`. |
 | `E2E_ADMIN_EMAIL`, `E2E_ADMIN_PASSWORD` | unset | An admin from `npm run admin:create`, for `sessions.spec.ts`. Scripted: `printf '%s\n' "$E2E_ADMIN_PASSWORD" \| npm run admin:create -- --email "$E2E_ADMIN_EMAIL" --name "E2E Admin" --password-stdin` |
 | `NEXTSHOP_MAIL_OUTBOX` | `services/auth-service/.mail/outbox.jsonl` | Where `readLatestResetLink()` reads mail. |
@@ -50,8 +50,9 @@ It is deliberately not imported from web-kit, so drift between web-kit, the Cadd
 ## Against production
 
 ```sh
-E2E_BASE_URL=https://dXXXX.cloudfront.net npm run e2e -- --project=desktop          # Git Bash
-$env:E2E_BASE_URL='https://dXXXX.cloudfront.net'; npm run e2e -- --project=desktop  # PowerShell
+# The live demo on the Oracle VM; on AWS, use the CloudFront URL (https://dXXXX.cloudfront.net) instead.
+E2E_BASE_URL=https://140-245-254-0.sslip.io npm run e2e -- --project=desktop          # Git Bash
+$env:E2E_BASE_URL='https://140-245-254-0.sslip.io'; npm run e2e -- --project=desktop  # PowerShell
 ```
 
 With no `E2E_*` accounts and `E2E_SCREENSHOTS` unset, only `routing.spec.ts` and `guards.spec.ts` run: page loads and

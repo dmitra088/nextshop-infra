@@ -1,5 +1,6 @@
-# nextshop-infra checks: the CloudFormation template, the host and dev shell scripts, both Caddyfiles, both compose
-# files, the workflows themselves, and the routes contract (Caddyfiles vs ZONES/SERVICES in web-kit).
+# nextshop-infra checks: the CloudFormation template, the host and dev shell scripts, the three Caddyfiles (dev, AWS,
+# VM), the dev compose file and the production one with and without the VM override, the workflows themselves, and
+# the routes contract (Caddyfiles vs ZONES/SERVICES in web-kit).
 name: ci
 
 on:

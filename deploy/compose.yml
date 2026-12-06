@@ -1,11 +1,13 @@
-# Production host: one EC2 t4g.small (arm64, 2 GiB) behind CloudFront.
+# Production host on AWS: one EC2 t4g.small (arm64, 2 GiB) behind CloudFront. The live demo's Oracle VM runs this
+# file too, with compose.vps.yml on top (bin/lib.sh's wrapper adds it there; deploy/vps/README.md).
 #
 # sync.sh mirrors this folder to /opt/nextshop/ and every script runs compose through bin/lib.sh's wrapper:
 #   docker compose -p nextshop --project-directory /opt/nextshop -f /opt/nextshop/compose.yml \
 #     --env-file /srv/nextshop/images.env ...
 # - /srv/nextshop/images.env (data volume) holds ECR_REGISTRY plus one <APP>_TAG line per deployed app. Only
 #   deploy.sh writes the tags; an app that was never deployed has the placeholder tag "none".
-# - /srv/nextshop/env/<app>.env (0600) come from SSM via render-env.sh and hold only what each container needs.
+# - /srv/nextshop/env/<app>.env (0600) come from SSM (on the VM, /etc/nextshop/secrets.env) via render-env.sh and
+#   hold only what each container needs.
 # - Memory caps: caddy 64m + postgres 384m + auth 192m + 4 zones x 256m = 1.6 GiB; phase2 adds 2 x 128m.
 # - Only auth-service (it sends mail through SES) may use the instance role. It has a fixed address, and
 #   bin/imds-guard.sh drops every other container's traffic to the instance metadata service (169.254.169.254).

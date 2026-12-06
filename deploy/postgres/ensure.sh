@@ -6,8 +6,9 @@
 # Runs inside the postgres container, where this folder is mounted at /opt/nextshop-postgres:
 #   - on the first start of an empty data directory (initdb/01-init.sh)
 #   - on every host sync: docker compose exec -T postgres bash /opt/nextshop-postgres/ensure.sh
-# Passwords come from postgres.env (rendered from SSM by render-env.sh). A role without a password is skipped
-# (catalog/order until Phase 2).
+# Passwords come from postgres.env, which render-env.sh renders from SSM (on a VPS, from /etc/nextshop/secrets.env).
+# A role without a password is skipped; aws/cloudshell-secrets.sh and deploy/vps/secrets.sh generate all three
+# role passwords (auth, catalog, order).
 set -Eeuo pipefail
 
 PSQL=(psql -X -q -v ON_ERROR_STOP=1 --username "${POSTGRES_USER:-postgres}" --dbname postgres)

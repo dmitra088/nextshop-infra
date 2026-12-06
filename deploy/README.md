@@ -1,5 +1,9 @@
 # deploy/: the production host
 
+> This page describes the AWS host, which doesn't exist yet. The live demo runs these same files on an Oracle Cloud
+> VM: compose adds `compose.vps.yml` there, Caddy uses `Caddyfile.vps`, host files arrive with `vps/push.sh` instead
+> of sync-host, and you reach it over SSH, not Session Manager ([vps/README.md](vps/README.md)).
+
 Everything that runs on the single EC2 host (t4g.small, Amazon Linux 2023) behind CloudFront. The `sync-host`
 workflow uploads this folder to `s3://<bucket>/deploy/`, and the `nextshop-sync` SSM document mirrors it to
 `/opt/nextshop/`. The stack's user-data runs only at first boot (Docker, Compose, cron, swap, the data volume), so host

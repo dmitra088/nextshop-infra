@@ -1,7 +1,7 @@
 # Local development (Windows)
 
 Everything runs on your PC: the seven apps as Node processes and the gateway plus Postgres in Docker. You browse
-**http://localhost:3000**, exactly as production is browsed through CloudFront.
+**http://localhost:3000**, exactly as production is browsed through its one public origin.
 
 ## Prerequisites
 

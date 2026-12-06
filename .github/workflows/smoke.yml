@@ -1,4 +1,4 @@
-# Daily check of the public site through CloudFront. Skipped until PUBLIC_URL is set.
+# Daily check of the public site (the Oracle VM for now, CloudFront on AWS). Skipped while PUBLIC_URL is empty.
 name: smoke
 
 on:

@@ -6,6 +6,10 @@ vars, cookies) are in [contracts.md](contracts.md); this page explains how the p
 
 ## The picture
 
+> Production below is the AWS design. While the AWS account waits for CloudFront verification, the live site
+> (https://140-245-254-0.sslip.io) runs the same Compose stack on one Oracle Cloud VM, where Caddy terminates TLS
+> itself: [deploy/vps/README.md](../deploy/vps/README.md) has the differences.
+
 ```
                              Production                                         Local dev
 Browser ── https://dXXXX.cloudfront.net                       Browser ── http://localhost:3000
@@ -64,14 +68,15 @@ reaches them on the same origin.
 
 ### Gateway (Caddy)
 
-The route table lives in one place, `ZONES` / `SERVICES` in `@dmitra088/nextshop-web-kit/zones`. The two Caddyfiles
-mirror it: `dev/Caddyfile` for local dev and `deploy/Caddyfile` for production. Infra CI runs
-`scripts/check-routes.mjs`, which fails if either Caddyfile disagrees with web-kit. Prefixes match whole path segments:
-`/cart` and `/cart/x` go to checkout, `/cartoon` goes to the storefront.
+The route table lives in one place, `ZONES` / `SERVICES` in `@dmitra088/nextshop-web-kit/zones`. Three Caddyfiles
+mirror it: `dev/Caddyfile` for local dev, `deploy/Caddyfile` for production on AWS and `deploy/Caddyfile.vps` for the
+Oracle VM. Infra CI runs `scripts/check-routes.mjs`, which fails if any of them disagrees with web-kit. Prefixes match
+whole path segments: `/cart` and `/cart/x` go to checkout, `/cartoon` goes to the storefront.
 
-In production Caddy also checks the `X-Origin-Verify` header that only CloudFront knows, so nobody can skip CloudFront
-by hitting the instance's address directly. The security group already limits port 80 to CloudFront's address ranges;
-the header makes sure it's *our* distribution.
+On AWS, Caddy also checks the `X-Origin-Verify` header that only CloudFront knows, so nobody can skip CloudFront by
+hitting the instance's address directly. The security group already limits port 80 to CloudFront's address ranges;
+the header makes sure it's *our* distribution. The Oracle VM has no CloudFront: its Caddy serves ports 80 and 443 and
+terminates TLS itself.
 
 ### CloudFront
 
@@ -147,8 +152,9 @@ cause a redirect loop.
 
 ## Session flow
 
-Better Auth runs inside auth-service with `baseURL = PUBLIC_URL`, the gateway origin (`http://localhost:3000` locally,
-`https://dXXXX.cloudfront.net` in production). The session lives in the `auth_db` database. The browser holds the
+Better Auth runs inside auth-service with `baseURL = PUBLIC_URL`, the gateway origin (`http://localhost:3000` locally;
+in production `https://dXXXX.cloudfront.net` on AWS, `https://140-245-254-0.sslip.io` on the VM). The session lives
+in the `auth_db` database. The browser holds the
 `better-auth.session_token` cookie (`__Secure-better-auth.session_token` over https): httpOnly, `SameSite=Lax`, path
 `/`, shared by every zone because they share the origin.
 
@@ -224,22 +230,31 @@ startup. Nothing uses `NEXT_PUBLIC_*` for URLs, so the same image runs locally, 
 ## Deploy pipeline
 
 1. A push to `main` in an app repo runs its `deploy.yml`, if the repo variable `DEPLOY_ENABLED` is `true`.
-2. That calls the reusable `dmitra088/nextshop-infra/.github/workflows/deploy-app.yml@main`. It builds an arm64 image
-   on an arm64 runner (the npm token goes in as a BuildKit secret), pushes it to ECR as `sha-<commit>`, and authenticates
-   to AWS through GitHub OIDC (no stored AWS keys).
-3. It asks SSM to run the `nextshop-deploy` document on the instance. `deploy.sh` pulls the image, updates the tag,
-   and runs `docker compose up -d --wait` for that one app. If the container doesn't turn healthy, it restores the
-   previous tag.
-4. The workflow fetches the app's health path through CloudFront and checks that it reports the new SHA.
+2. That calls the reusable `dmitra088/nextshop-infra/.github/workflows/deploy-app.yml@main`. Its `plan` job picks the
+   target from the constants at the top of that file, and the image is built natively for it (the npm token goes in
+   as a BuildKit secret) and tagged `sha-<commit>`:
+   - **The Oracle VM, today** (`VPS_HOST` set): a `linux/amd64` image (`VPS_PLATFORM`) built on `ubuntu-24.04` and
+     streamed over SSH to the VM, whose deploy key can only run `bin/load-image.sh` and `bin/deploy.sh`
+     ([deploy/vps/README.md](../deploy/vps/README.md)).
+   - **AWS, later** (`VPS_HOST` empty, `DEPLOY_ROLE_ARN` set): an arm64 image built on `ubuntu-24.04-arm` and pushed
+     to ECR. The workflow authenticates to AWS through GitHub OIDC (no stored AWS keys) and asks SSM to run the
+     `nextshop-deploy` document on the instance, whose `deploy.sh` pulls the image first.
+   - With both empty, it only builds the arm64 image: nothing is pushed or deployed.
+3. `deploy.sh` updates the tag and runs `docker compose up -d --wait` for that one app. If the container doesn't turn
+   healthy, it restores the previous tag (on an app's first deploy there's none, so it removes the container).
+4. The workflow fetches the app's health path through the public URL (`VPS_PUBLIC_URL` on the VM, CloudFront on AWS)
+   and checks that it reports the new SHA. auth-service's `/api/auth/ok` has no SHA, so for it a 200 is enough.
 
-The full first-time setup is in [deploy.md](deploy.md).
+The VM setup is in [deploy/vps/README.md](../deploy/vps/README.md), the AWS first-time setup in [deploy.md](deploy.md).
 
 ## Phase 2
 
 - catalog-service and order-service get real tables (Drizzle) in their own databases, and replace the mock catalog
   and the `cart` / `wishlist` / `orders` cookies.
 - The admin zone gets create/update/delete screens.
-- Their deploys get switched on (`node scripts/set-repo-vars.mjs --phase2`).
+- Their deploys get switched on in B7, on AWS, one service at a time with
+  `node scripts/set-repo-vars.mjs --only <service> --phase2` (`--only` comes with B1b;
+  [backend/deployment.md](backend/deployment.md)). `--phase2` alone also turns on auth-service and the four zones.
 
 The approved design (API, databases, frontend switch-over, AWS rollout and the phased execution plan) is in
 [backend/README.md](backend/README.md), the entry point for the backend work.

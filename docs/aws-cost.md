@@ -1,7 +1,8 @@
 # AWS cost
 
-NextShop runs on one small instance in **ap-south-1 (Mumbai)**, behind CloudFront. This page covers what that costs,
-the Free Plan rules that decide who pays, the charges to avoid, and how to tear it all down.
+NextShop is built to run on one small instance in **ap-south-1 (Mumbai)**, behind CloudFront. This page covers what
+that costs, the Free Plan rules that decide who pays, the charges to avoid, and how to tear it all down. No stack runs
+yet: the live demo is on an Oracle Cloud VM for now ([deploy/vps/README.md](../deploy/vps/README.md)).
 
 Prices are on-demand ap-south-1 prices from AWS's public price list (2026-10-15), before tax. They move over time;
 check the AWS pricing pages or the **Billing → Bills** page for the real numbers. If AWS India bills the account, 18%
