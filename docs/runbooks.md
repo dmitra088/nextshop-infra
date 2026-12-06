@@ -519,20 +519,21 @@ limit is reached** ticked; a budget without it only sends alerts. On the same pa
 included usage reaches 90% and 100%** (it's opt-in). Usage is under **Settings → Billing & Licensing → Usage**,
 filtered to Actions.
 
-**Where the run time goes:**
+**Where the run time goes** (job times measured on GitHub, October to December 2026; a private repo would bill each
+job rounded up to a whole minute):
 
-| Workflow | When it runs | Rough run time |
-|---|---|---|
-| App and kit `ci.yml` | Pull requests and manual runs only; skips docs-only changes; cancels superseded runs | 3–5 min per run |
-| `deploy-app.yml` (via each app's `deploy.yml`) | Every push to `main` of a repo with `DEPLOY_ENABLED=true` | Build-only runs (measured 2026-10-20): about 1 min for auth-service, 2–2.5 min per zone. A real deploy adds shipping the image, the host deploy and the smoke test through the public URL. |
-| Kit `release.yml` | `v*` tags only | 2–3 min |
-| nextshop-infra `ci.yml` | Pull requests and manual runs | 2–3 min |
-| `sync-host.yml`, `stack-deploy.yml` | Manual, and pushes to `deploy/**` (sync) | 1–3 min |
-| `smoke.yml` | Daily at 02:17 UTC, and by hand | about 1 min per run, so about 30 min a month |
-| Dependabot | Monthly, grouped, so a few PRs a month (each runs CI) | a few CI runs |
+| Workflow | When it runs | Run time | Billed minutes if private |
+|---|---|---|---|
+| App and kit `ci.yml` | Pull requests and manual runs only; skips docs-only changes; cancels superseded runs | under 2 min (nextshop-mobile: 3–4.5 min) | 1–2 per run (mobile: 3–5) |
+| `deploy-app.yml` (via each app's `deploy.yml`) | Every push to `main` of a repo with `DEPLOY_ENABLED=true` | Build-only runs (2026-10-20): about 1 min for auth-service, 2–2.5 min per zone. Deploys to the VM (2026-11-19), which also ship the image, deploy it on the host and smoke-test the public URL: about 2 min for auth-service, 1–5.5 min per zone. | 2–7 per deploy (a plan job and a deploy job) |
+| Kit `release.yml` | `v*` tags only | under 1.5 min | 1–2 |
+| nextshop-infra `ci.yml` | Pull requests and manual runs | about 1–1.5 min | 1–2 |
+| `sync-host.yml`, `stack-deploy.yml` | Manual, and pushes to `deploy/**` (sync) | a few seconds: with no AWS stack, sync-host only prints a notice, and stack-deploy hasn't run | 1 per run |
+| `smoke.yml` | Daily at 02:17 UTC, and by hand | about 10 s | 1 per run, so about 30 a month |
+| Dependabot | Monthly, grouped, so a few PRs a month (each runs CI) | a few CI runs | a few CI runs |
 
-Twenty deploys, a dozen PRs and the daily smoke test come to roughly 200–350 minutes a month: about $1.20–$2.10 of
-the $12 if the repos went private.
+Twenty deploys, a dozen PRs and the daily smoke test would bill roughly 100–250 minutes a month if the repos went
+private: about $0.60–$1.50 of the $12.
 
 **If they did, and the included usage ran short:**
 
