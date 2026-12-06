@@ -935,7 +935,7 @@ The backend adds no AWS resources, so the monthly figures in [../aws-cost.md](..
 | SSM | One more standard SecureString; standard parameters are free | $0 |
 | S3 backups | Two small databases more in each nightly dump | cents |
 | EBS, CloudFront, data transfer | The same volumes; API requests stay far inside CloudFront's free tier | $0 |
-| GitHub Actions minutes (not AWS) | Two more repos deploy on every push (5–10 min each), the services' CI runs a Postgres container, and the cut-over builds four zones at once | within the 2,000 free minutes ([../runbooks.md](../runbooks.md#github-actions-minutes)) |
+| GitHub Actions minutes (not AWS) | Two more repos deploy on every push (5–10 min each), the services' CI runs a Postgres container, and the cut-over builds four zones at once | $0 while the repos are public ([../runbooks.md](../runbooks.md#github-actions-minutes)) |
 
 **The t4g.medium fallback** is the one real cost: $0.0224 an hour, about $16.35 a month on demand in ap-south-1,
 twice the t4g.small. It needs the paid plan, and the t4g.small free trial (until 2026-12-31) doesn't cover it: before

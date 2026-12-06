@@ -169,8 +169,8 @@ jobs:
 - service-kit's `ci.yml` and `release.yml` get the same `services.postgres` block and `TEST_DATABASE_ADMIN_URL`, but
   no migration or openapi step. `release.yml` reruns the tests before publishing, and `test/migrate.test.ts` needs a
   database.
-- The Postgres container adds about a minute per run. CI still runs only on pull requests and manual dispatch, which
-  keeps the account inside GitHub Free's 2,000 Actions minutes a month
+- The Postgres container adds about a minute per run. CI still runs only on pull requests and manual dispatch. While
+  the repos are public, Actions minutes are free; a repo made private again would draw on GitHub Free's included usage
   ([runbooks.md](../runbooks.md#github-actions-minutes)).
 
 ## Testing strategy
@@ -988,8 +988,8 @@ Read first: integration.md's coverage table and "e2e helper", and deployment.md'
    [env-matrix.md](../env-matrix.md): `E2E_CUSTOMER2_EMAIL`, `E2E_CUSTOMER2_PASSWORD`, `E2E_PROD_ORDER`,
    `TEST_DATABASE_ADMIN_URL` and `WEB_KIT_LIVE_API`.
 
-A run of `e2e.yml` takes roughly 20–30 minutes of the 2,000 free minutes a month, so dispatch it for the B5 set before
-the cut-over and after big changes, not on every pull request.
+A run of `e2e.yml` takes roughly 20–30 minutes, so dispatch it for the B5 set before the cut-over and after big
+changes, not on every pull request.
 
 ### Specs and acceptance
 
@@ -1110,7 +1110,7 @@ Not on the critical path, and not part of B7's gate:
 | 11 | A missing secret stops every host sync, or a misconfigured zone passes its health check on a localhost fallback | Outage, or silent misrouting | render-env writes the token with `param` and a warning, never `require`; the services' zod requires it in production; web-kit and the zones' env schemas refuse to run without the URLs in production | Service and zone env tests, render-env's log |
 | 12 | Next's fetch cache grows per session or serves admin data from cache | Memory pressure, stale or leaked data | `catalogFetch` sends no request headers and no tags; personal and admin calls use `no-store`; place-order is authoritative on stock | `test/api-client.test.ts` |
 | 13 | A kit release goes wrong: auth-service bumped by accident, or consumer CI red before the publish | An unplanned auth-service deploy; blocked pull requests | One release owner; auth-service's bump discarded after bump-kit; kit first, consumers after; pins only on phase branches | B1 and B4 acceptance |
-| 14 | GitHub Actions minutes run out (2,000 a month on GitHub Free) | CI and deploys stop for the month | About a minute more per service CI run; `e2e.yml` on demand only; `paths-ignore` and cancel-in-progress kept | The billing page ([runbooks.md](../runbooks.md#github-actions-minutes)) |
+| 14 | A repo goes private again and uses up GitHub Free's included Actions usage ($12 a month; public repos have no quota) | CI and deploys stop in the private repos until the next billing cycle | Keep the repos public; `e2e.yml` on demand only; `paths-ignore` and cancel-in-progress kept | The billing page ([runbooks.md](../runbooks.md#github-actions-minutes)) |
 
 ## Definition of done
 
