@@ -331,8 +331,9 @@ every app: review their changes carefully, and let one person own kit releases.
 - Each nested repo commits **its own** `package-lock.json`, resolved against GitHub Packages, because that's what its CI
   installs from. The root lockfile is workspace-only and gitignored. After changing a nested repo's dependencies, run
   `npm run lock-sync -- --only <repo>`.
-- Don't run `npm install` inside a nested folder; run it at the root (add `-w zones/checkout` to target one
-  workspace).
+- Don't run `npm install` inside `packages/`, `zones/` or `services/`; run it at the root (add `-w zones/checkout` to
+  target one workspace). `mobile/` isn't a workspace: install it inside its own folder (`npm ci`; see
+  [its README](https://github.com/dmitra088/nextshop-mobile#run-it)).
 
 ## Checks
 

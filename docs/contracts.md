@@ -167,7 +167,8 @@ Zones only check that it exists (proxy) and forward the whole `Cookie` header to
 
 ## 7. Conventions
 
-- Node 24, npm 11, TypeScript 6.0.3 (`strict`). ESM everywhere except the zones' Next defaults.
+- Node 24, npm 11, TypeScript 6.0.3 (`strict`). ESM everywhere except the zones' Next defaults and the mobile app's
+  Expo defaults.
 - Zones use `moduleResolution: bundler`. Services and service-kit use `NodeNext` with `.js` relative imports.
 - **Don't add dependencies without updating `package.json`.** In multi-agent runs, list new deps in your report
   instead of running `npm install`.
@@ -176,9 +177,12 @@ Zones only check that it exists (proxy) and forward the whole `Cookie` header to
   `design/Ecommerce Prototype v2.dc.html`.
 - Typography: use pixel font sizes (`text-[14px]`), not Tailwind's named sizes (`text-sm` …), which carry their own
   line-heights. The design uses the browser's normal line-height (see [screens.md](screens.md#typography-rule)).
-- Tests use vitest. Pure logic gets unit tests (zones table, proxy, catalog query, allowlist, role check).
-- Every repo has `README.md`, `.env.example`, `.gitignore`, `.gitattributes`, `Dockerfile` (apps), `.dockerignore`,
-  `.github/workflows/ci.yml`, and `deploy.yml` (apps) or `release.yml` (kits), plus `.github/dependabot.yml`.
+- Tests use vitest; nextshop-mobile uses Jest with the `jest-expo` iOS and Android presets. Pure logic gets unit tests
+  (zones table, proxy, catalog query, allowlist, role check).
+- Every kit, zone and service has `README.md`, `.env.example`, `.gitignore`, `.gitattributes`, `Dockerfile` (zones and
+  services), `.dockerignore`, `.github/workflows/ci.yml`, and `deploy.yml` (zones and services) or `release.yml` (kits),
+  plus `.github/dependabot.yml`. nextshop-mobile has the same files except `Dockerfile`, `.dockerignore`, `deploy.yml`
+  and `release.yml`: it's a native app built with Expo, not a deployed image.
 
 ## 8. Docker
 
@@ -202,6 +206,10 @@ Zones only check that it exists (proxy) and forward the whole `Cookie` header to
   - Permissions: `contents: read`, `packages: read`.
   - Steps: `npm ci` with `NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}`, then lint, typecheck, test, build.
   - `concurrency` with cancel-in-progress, `paths-ignore` for `docs/**` and `**.md`, `timeout-minutes: 15`.
+  - nextshop-mobile uses neither kit, so its `ci.yml` has only `contents: read`, no `NODE_AUTH_TOKEN`, and
+    `timeout-minutes: 20`. After `npm ci` it runs lint, typecheck, Prettier, Jest, `bundle:check` (an iOS and Android
+    `expo export`) and `expo-doctor` instead of a build
+    ([its README](https://github.com/dmitra088/nextshop-mobile#ci)).
 - **`deploy.yml`** (apps)
   - Triggers: push to `main` and `workflow_dispatch`.
   - The job runs `if: vars.DEPLOY_ENABLED == 'true'` and calls
