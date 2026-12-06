@@ -1,10 +1,13 @@
 # Runbooks
 
-Routine production tasks, each with exact commands. Production is one EC2 instance running Docker Compose
+Routine production tasks, each with exact commands. On AWS, production is one EC2 instance running Docker Compose
 ([architecture.md](architecture.md)); the CloudFront domain is written `dXXXX.cloudfront.net` below. The CloudShell
 commands pass `--region ap-south-1`: CloudShell otherwise uses whatever region the console is set to, and the host
 reads its parameters only from ap-south-1. `cloudshell-secrets.sh` uses the console's region, so check the region it
 prints before you confirm.
+
+> These are for the AWS host. While the live demo runs on the Oracle Cloud VM, its tasks (SSH, secrets, backups,
+> deploys) are in [deploy/vps/README.md](../deploy/vps/README.md).
 
 ## Open a shell on the host
 
@@ -430,7 +433,10 @@ address to `deploy/bin/imds-guard.sh` (both in the chain it expects, `want`, and
 Images are tagged `sha-<full 40-character commit SHA>`: the commit that was built, which the zones' health paths also
 report.
 
-- **Redeploy the current commit:** in the app's repo, **Actions → Deploy → Run workflow** on `main`.
+- **Redeploy the current commit:** in the app's repo, **Actions → Deploy → Run workflow** on `main`. It builds and
+  deploys the head of `main`, and only while the repo's `DEPLOY_ENABLED` is `true`; otherwise the job is skipped
+  ([Pause deploys](#pause-deploys)). To recreate an app on the tag it already runs, run `deploy.sh` with that tag in a
+  host shell, as step 4 of [Rotate the Google client secret](#rotate-the-google-client-secret) does.
 - **Roll back through GitHub:** open an earlier successful deploy run and **Re-run all jobs**. It builds that commit
   again and deploys `sha-<that commit>`. GitHub allows a re-run only within 30 days of the original run; for anything
   older, use the host rollback below or revert the commit on `main`.
@@ -466,7 +472,12 @@ node scripts/set-repo-vars.mjs --disable    # DEPLOY_ENABLED=false on the deploy
 node scripts/set-repo-vars.mjs              # back on
 ```
 
-Pushes to `main` then skip the deploy job. Nothing on the host changes.
+Pushes to `main` then skip the deploy job, and so does **Run workflow**. Nothing on the host changes.
+
+**Paused now**, since 2026-11-20, and on purpose: the Oracle VM keeps its 2026-11-19 builds. Don't turn deploys back
+on yet. While `VPS_HOST` is set every deploy goes to that VM, and the storefront's `main` can't run there: it needs
+catalog-service and `CATALOG_INTERNAL_URL`, which come with the backend's B1b and B7
+([backend/README.md](backend/README.md#phases)).
 
 ## Release a kit and roll it out
 
@@ -490,7 +501,8 @@ workspace keeps linking the local kit ([local-dev.md](local-dev.md#working-on-th
    npm install                                   # NODE_AUTH_TOKEN set; relinks the local kit
    ```
 
-3. Commit `package.json` and `package-lock.json` in each consumer and push. Each push to `main` deploys that app.
+3. Commit `package.json` and `package-lock.json` in each consumer and push. Each push to `main` deploys that app
+   while deploys are on; they're paused now ([Pause deploys](#pause-deploys)).
 
 ## GitHub Actions minutes
 

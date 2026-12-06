@@ -129,6 +129,7 @@ await runMain(() => {
 
   heading("Next");
   info("1. npm install at the workspace root (NODE_AUTH_TOKEN set), so the workspace links the kit again.");
-  info("2. Commit package.json + package-lock.json in each changed repo and push; deploy.yml redeploys the apps.");
+  info("2. Commit package.json + package-lock.json in each changed repo and push.");
+  info("   Each app whose DEPLOY_ENABLED is true redeploys from that push.");
   return 0;
 });

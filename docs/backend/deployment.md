@@ -548,8 +548,10 @@ Each line shows `DEPLOY_ENABLED  false`. Until step 5:
   (`git -C services/auth-service restore package.json package-lock.json`), or commit it there on its own as a
   deliberate auth-service release: auth-service deploys on every push to `main`, and it keeps its Better Auth migrate
   either way.
-- A zone hotfix during the freeze: merge it (`main` is still the Phase 1 code), run
-  `node scripts/set-repo-vars.mjs --only <zone>`, dispatch its deploy, then run `--only <zone> --disable` again.
+- A zone hotfix during the freeze: merge it, run `node scripts/set-repo-vars.mjs --only <zone>` (`--only` comes with
+  B1b; without it the script turns on all five deployable repos), dispatch its deploy, then run
+  `--only <zone> --disable` again. Not for the storefront: its `main` already reads catalog-service, so it can't start
+  in production before catalog-service is deployed and B1b's render-env change writes `CATALOG_INTERNAL_URL`.
 - If [../deploy.md](../deploy.md#7-turn-on-deploys) step 7 runs after this step, it turns the zones back on: repeat
   step 0.
 

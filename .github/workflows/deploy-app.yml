@@ -37,7 +37,8 @@ on:
         default: "."
 
 # Set these once from the CloudFormation stack outputs (aws/stack.yaml). While DEPLOY_ROLE_ARN is empty every AWS
-# step is skipped; the image is still built (not pushed), so the Dockerfile stays tested.
+# step is skipped. VPS_HOST, below, wins over all of them: while it's set, a run deploys to the VM. Only with both
+# empty does a run just build the image (not pushed), so the Dockerfile stays tested.
 env:
   AWS_REGION: "" # e.g. ap-south-1
   AWS_ACCOUNT_ID: "" # 12 digits

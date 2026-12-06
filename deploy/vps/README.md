@@ -14,6 +14,12 @@ verification, and it fits any Ubuntu 24.04 VM (amd64 or arm64). Today it's an Or
 Let's Encrypt certificate (sign-in cookies need HTTPS). The E5 shape isn't in Oracle's Always Free tier: it runs on the
 trial credits, and Oracle stops it when the trial ends unless the account is upgraded.
 
+**Deploys are off.** `DEPLOY_ENABLED` is `false` on the five repos (since 2026-11-20), so pushes to their `main` don't
+deploy, and the VM keeps its builds of 2026-11-19: the web-only site on mock data. Don't redeploy the storefront from
+today's `main`: its start-up check refuses to run without `CATALOG_INTERNAL_URL`, which `render-env.sh` doesn't write,
+and its catalog pages need catalog-service, which the VM doesn't run. The deploy would fail its health check and be
+rolled back, after up to three minutes without a storefront.
+
 ## How it differs from the AWS host
 
 `/etc/nextshop/host.env` holds `NEXTSHOP_PLATFORM=vps`, and the host scripts in `bin/` switch on it (`bin/lib.sh`):
@@ -74,17 +80,25 @@ trial credits, and Oracle stops it when the trial ends unless the account is upg
 5. **Deploy** auth-service first, then the zones: push to their `main`, or
    `gh workflow run deploy.yml -R dmitra088/nextshop-<repo> --ref main`. Each run builds the image natively for the
    VM, streams it in, deploys it with `bin/deploy.sh` (healthcheck, rollback) and checks the health path through the
-   public URL.
+   public URL. A run skips its job unless the repo's `DEPLOY_ENABLED` is `true` (see the top), and storefront's `main`
+   can't start yet. On a new VM a failed first deploy has no earlier tag to return to, so `deploy.sh` removes the
+   container.
 6. **Admin:** `ssh -t -i ~/.ssh/nextshop_oracle ubuntu@140.245.254.0`, then
    `sudo docker compose -p nextshop --project-directory /opt/nextshop -f /opt/nextshop/compose.yml -f /opt/nextshop/compose.vps.yml --env-file /srv/nextshop/images.env exec -it auth-service node dist/scripts/create-admin.js --email you@example.com --name "Your Name"`
    (it asks for the password twice).
 
 ## Day to day
 
-- **App code:** push to an app repo's `main`; it deploys itself, as on AWS.
-- **`deploy/` changes:** `deploy/vps/push.sh` (the `sync-host` workflow only knows the AWS host).
-- **A secret or setting:** edit `/etc/nextshop/secrets.env` on the VM (or re-run `secrets.sh` with flags), run
-  `push.sh`, then redeploy the app that uses it. Adding sign-ups: `--allowlist a@example.com,b@example.com`.
+- **App code:** push to an app repo's `main`; while `DEPLOY_ENABLED` is `true` it deploys itself, as on AWS (it's off
+  for now: see the top).
+- **`deploy/` changes:** `deploy/vps/push.sh` (the `sync-host` workflow only knows the AWS host). It copies your
+  checkout's `deploy/` as it is (`rsync --delete`), uncommitted edits included, so run it from an up-to-date `main`.
+- **A secret or setting:** edit `/etc/nextshop/secrets.env` on the VM (or re-run `secrets.sh` with flags, such as
+  `--allowlist a@example.com,b@example.com` for who may sign up, which replaces the whole list), run `push.sh` (its
+  `sync.sh` re-renders the env files), then recreate the app that uses it. While deploys are paused, redeploy its
+  current tag on the VM as root (`sudo -i`), as
+  [runbooks.md](../../docs/runbooks.md#rotate-the-google-client-secret) does on AWS:
+  `/opt/nextshop/bin/deploy.sh auth-service "$(sed -n 's/^AUTH_SERVICE_TAG=//p' /srv/nextshop/images.env)"`.
 - **Report:** `ssh ... 'sudo bash /opt/nextshop/bin/report.sh'`.
 - **Backups:** nightly into `/srv/nextshop/backups/` (root-only). They live on the VM's own disk, so copy one off now
   and then: `ssh -i ~/.ssh/nextshop_oracle ubuntu@140.245.254.0 'sudo cat /srv/nextshop/backups/<date>.sql.gz' >
@@ -93,7 +107,8 @@ trial credits, and Oracle stops it when the trial ends unless the account is upg
 ## Moving to AWS later
 
 1. Finish [docs/deploy.md](../../docs/deploy.md) (stack, secrets, workflow constants, sync-host).
-2. Empty `VPS_HOST` in `deploy-app.yml` (the AWS constants then take over), and redeploy the five apps.
+2. Empty `VPS_HOST` in `deploy-app.yml` (the AWS constants then take over), and redeploy the five apps
+   ([docs/deploy.md](../../docs/deploy.md) steps 7 and 8).
 3. Move the data, or start fresh: run `sudo /opt/nextshop/bin/backup.sh` on the VM, copy the dump off it (above),
    upload it to the stack's bucket as `backups/<date>.sql.gz`, and run `sudo /opt/nextshop/bin/restore.sh <date>` on
    the AWS host. Everyone signs in again on the new domain.

@@ -5,6 +5,10 @@ Elastic IP, CloudFront with AWS's managed security-headers policy, seven ECR rep
 SSM parameters and Run Command documents, the SES sender, a cost budget, and the GitHub OIDC roles. It's
 region-agnostic; NextShop uses `ap-south-1`.
 
+> While the AWS account waits for CloudFront verification, the site runs on an Oracle Cloud VM instead
+> ([deploy/vps/README.md](../deploy/vps/README.md)). While `VPS_HOST` is set in `.github/workflows/deploy-app.yml`,
+> every deploy run goes to that VM, whatever the AWS constants hold.
+
 ## Create it once (console)
 
 [docs/deploy.md](../docs/deploy.md) has every step in full. In short:
@@ -20,8 +24,10 @@ region-agnostic; NextShop uses `ap-south-1`.
    - Optional: create a throwaway pay-as-you-go CloudFront distribution (any origin), then disable and delete it. A
      new account can be refused with "Your account must be verified before you can add new CloudFront resources",
      which a free Account and billing support case clears (expect days). Finding out first saves a stack rollback.
-   - Recommended: turn on deploys (step 7) and run each app's deploy once. While `DEPLOY_ROLE_ARN` is empty a run only
-     builds the image, so a Dockerfile problem shows up before the stack exists.
+   - Recommended only while `VPS_HOST` in `deploy-app.yml` is empty: turn on deploys (step 7) and run each app's
+     deploy once. With `VPS_HOST` and `DEPLOY_ROLE_ARN` both empty a run only builds the arm64 image, so a Dockerfile
+     problem shows up before the stack exists. While `VPS_HOST` is set, skip this: a run deploys that app's `main` to
+     the VM.
 1. In CloudShell (in the target region), look up two parameter values:
    ```sh
    aws ssm get-parameter --name /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64 --query Parameter.Value --output text
@@ -52,10 +58,14 @@ region-agnostic; NextShop uses `ap-south-1`.
    and stops: fix the cause, re-run the setup from Session Manager with
    `sudo bash /var/lib/cloud/instance/scripts/part-001` (safe to repeat), and run sync-host again. A good run prints
    the host report and ends with `sync complete`.
-7. Turn on deploys, unless you did in step 0: `node scripts/set-repo-vars.mjs` sets `DEPLOY_ENABLED=true` on
-   auth-service, storefront, checkout, account and admin. Without it their deploy runs are skipped.
-8. Deploy auth-service, then storefront, then checkout, account and admin. When all five are green, set `PUBLIC_URL`
-   in `smoke.yml` to the `PublicUrl` output and push, so the daily smoke test starts.
+7. If the site is on the VM, empty `VPS_HOST` in `deploy-app.yml` and push it first: until then every deploy goes to
+   the VM ([deploy/vps/README.md](../deploy/vps/README.md#moving-to-aws-later)). Then turn on deploys, even if step 0
+   did (they were paused on 2026-11-20): `node scripts/set-repo-vars.mjs` sets `DEPLOY_ENABLED=true` on auth-service,
+   storefront, checkout, account and admin. Without it their deploy runs are skipped.
+8. Deploy auth-service, then checkout, account and admin. The storefront needs catalog-service and
+   `CATALOG_INTERNAL_URL`, which come with the backend's B1b and B7: deploy it once both are in place
+   ([docs/deploy.md](../docs/deploy.md#8-first-deploys-in-order)). When all five are green, set `PUBLIC_URL` in
+   `smoke.yml` to the `PublicUrl` output and push, so the daily smoke test starts.
 
 ## Change it later
 

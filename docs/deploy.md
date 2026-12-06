@@ -1,7 +1,10 @@
 # Deploy to AWS
 
 > While the AWS account waits for CloudFront verification, the site runs on a single Oracle Cloud VM instead:
-> [deploy/vps/README.md](../deploy/vps/README.md). It ends with how to move to AWS.
+> [deploy/vps/README.md](../deploy/vps/README.md). It ends with how to move to AWS. Until then `VPS_HOST` stays set in
+> `deploy-app.yml`, and it wins over every AWS setting: any deploy run, the ones in steps 0 and 8 included, goes to the
+> VM. Step 7 empties it. While `DEPLOY_ENABLED` is `false` on the five repos (it has been since 2026-11-20), pushes to
+> their `main` don't deploy, and the VM keeps its builds of 2026-11-19.
 
 First-time setup of the production environment, then day-to-day deploys, rollbacks and a custom domain. Everything
 lives in one CloudFormation stack, **`nextshop`** (`aws/stack.yaml`), in **ap-south-1 (Mumbai)**. You create it once
@@ -26,10 +29,10 @@ Before you start:
 - You know the sender address for reset emails and the 4–5 tester emails, all in lowercase.
 
 ```
- 0. Pre-flight: build the 5 images (optional);                  7. DEPLOY_ENABLED on the 5 deployable repos
-    check the vCPU quota and CloudFront                            (already on after step 0)
- 1. CloudShell: look up the prefix list and the AMI,            8. First deploys: auth-service, storefront,
-    generate the origin secret                                     checkout, account, admin; then the smoke test
+ 0. Pre-flight: build the 5 images (optional, not on the VM);   7. Empty VPS_HOST if set; DEPLOY_ENABLED on the
+    check the vCPU quota and CloudFront                            5 deployable repos
+ 1. CloudShell: look up the prefix list and the AMI,            8. First deploys: auth-service, checkout, account,
+    generate the origin secret                                     admin; the storefront and smoke test wait for B7
  2. Console: create the stack from aws/stack.yaml               9. Google: add the CloudFront URLs
  3. CloudShell: run aws/cloudshell-secrets.sh                  10. Seed the admin (Session Manager)
  4. Confirm the SES and budget emails                          11. Verify, including the host report
@@ -42,7 +45,9 @@ Before you start:
 Two things to do before the stack exists. The first is optional; the second catches the account limits that most
 often stop a new account's stack.
 
-**Build the five images (optional, recommended).** While `DEPLOY_ROLE_ARN` in `deploy-app.yml` is empty, a deploy run
+**Build the five images (optional, recommended, but not while the site is on the VM).** Skip this if `VPS_HOST` in
+`deploy-app.yml` is set: then a deploy run builds for `VPS_PLATFORM` and deploys that app's `main` to the Oracle VM
+([deploy/vps/README.md](../deploy/vps/README.md)). While `VPS_HOST` and `DEPLOY_ROLE_ARN` are both empty, a deploy run
 only builds the app's arm64 image: it never pushes or deploys. Turning deploys on now proves that every Dockerfile
 builds on the `ubuntu-24.04-arm` runner before AWS is involved:
 
@@ -226,7 +231,8 @@ line. The full list, with the stack's own parameters, is in
 
 The workflows in nextshop-infra keep their non-secret AWS constants in the `env:` block at the top of each file. The
 descriptions of the role ARN outputs name the constant each one fills. Until the role ARNs are set, the AWS steps skip
-themselves with a notice (the build-only runs of step 0).
+themselves. `VPS_HOST`, in the same `env:` block of `deploy-app.yml`, wins over all of them: while it's set, every
+deploy goes to the Oracle VM (step 7 empties it).
 
 | File | Constant | Value |
 |---|---|---|
@@ -298,8 +304,12 @@ sync-host is safe to run any time, and it never changes image tags. It also runs
 
 ## 7. Turn on deploys
 
-If you did step 0, `DEPLOY_ENABLED` is already `true` on the five repos and this step changes nothing; go on to step 8.
-Otherwise:
+**If the site is on the Oracle VM** (`VPS_HOST` is set in `.github/workflows/deploy-app.yml`), empty `VPS_HOST` first
+and push that to nextshop-infra's `main` ([deploy/vps/README.md](../deploy/vps/README.md#moving-to-aws-later), step
+2). Until then `VPS_HOST` wins over the AWS constants, and every deploy, step 8's included, goes to the VM.
+
+Run this even if you did step 0, since deploys were paused on 2026-11-20 ([runbooks.md](runbooks.md#pause-deploys));
+a repeat run changes nothing:
 
 ```sh
 node scripts/set-repo-vars.mjs --dry-run
@@ -312,6 +322,15 @@ every push to their `main` deploys. catalog-service and order-service stay off u
 ## 8. First deploys, in order
 
 auth-service first: every zone checks sessions against it. Then the default zone, then the rest.
+
+**The storefront needs catalog-service.** Since web-kit 0.2.0 its catalog pages call catalog-service, and in
+production its start-up check refuses to run without `CATALOG_INTERNAL_URL`, which `render-env.sh` doesn't write yet.
+That line and catalog-service's own deploy come with the backend's B1b and B7
+([backend/README.md](backend/README.md#phases)). Until then a storefront deploy fails its health check, and on a
+first deploy `deploy.sh` has no earlier tag to return to: it removes the container, leaving the site without its
+default zone. So until catalog-service is deployed and `render-env.sh` writes that line, leave `storefront` out of the
+loop below (it stops at the first failure, so the zones after it wouldn't deploy either). The smoke test below and
+step 11's `/healthz` check wait for the storefront too; B7 can start without it.
 
 ```sh
 # Git Bash
