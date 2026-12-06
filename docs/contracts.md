@@ -24,7 +24,7 @@ In production it's `postgres:5432` on the compose network.
 ## 2. Route ownership
 
 The single source of truth is `ZONES` / `SERVICES` in `@dmitra088/nextshop-web-kit/zones`. The Caddyfiles
-(`dev/Caddyfile`, `deploy/Caddyfile`) must match it; infra CI checks this.
+(`dev/Caddyfile`, `deploy/Caddyfile`, `deploy/Caddyfile.vps`) must match it; infra CI checks this.
 
 | Owner | Path prefixes | assetPrefix | Health path |
 |---|---|---|---|
@@ -59,9 +59,13 @@ every environment. Each app validates its env with zod at startup.
 
 | Var | Local | Production |
 |---|---|---|
-| `PUBLIC_URL` | `http://localhost:3000` | `https://dXXXX.cloudfront.net` |
+| `PUBLIC_URL` | `http://localhost:3000` | the public origin: `https://dXXXX.cloudfront.net` on AWS, `https://140-245-254-0.sslip.io` on the VM |
 | `AUTH_INTERNAL_URL` | `http://localhost:4000` | `http://auth-service:4000` |
+| `CATALOG_INTERNAL_URL` | `http://localhost:4001` | `http://catalog-service:4000` |
 | `GIT_SHA` | `dev` | build arg → env |
+
+Only the storefront reads `CATALOG_INTERNAL_URL` so far (its catalog pages, through web-kit's `api/catalog`), and in
+production it won't start without it. `deploy/bin/render-env.sh` doesn't write it yet: B1b adds it.
 
 ### auth-service
 
@@ -73,8 +77,8 @@ every environment. Each app validates its env with zod at startup.
 | `DATABASE_URL` | `postgres://auth_user:<pw>@127.0.0.1:55432/auth_db` locally |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional. If absent, the Google provider is off and the button shows "not configured". |
 | `CUSTOMER_EMAIL_ALLOWLIST` | Comma-separated, case-insensitive. Empty allows everyone locally; required in production (startup fails without it). |
-| `MAIL_TRANSPORT` | `console` locally, `ses` in production |
-| `MAIL_FROM` | Verified SES sender in production |
+| `MAIL_TRANSPORT` | `console` locally, `ses` in production on AWS (`console` on the VM) |
+| `MAIL_FROM` | Verified SES sender in production on AWS (unused with `console`) |
 | `AWS_REGION` | For SES |
 | `API_DOCS_ENABLED` | `true` or `false`. Serves `GET /api/auth/openapi.json`. Unset or empty: on outside production, off in production. |
 | `LOG_LEVEL` | `info` |
@@ -86,8 +90,12 @@ every environment. Each app validates its env with zod at startup.
 `PORT`, `DATABASE_URL`, `AUTH_INTERNAL_URL`, `PUBLIC_URL`, `LOG_LEVEL`, `GIT_SHA`, and `API_DOCS_ENABLED` (as for
 auth-service: it serves `GET /api/catalog/openapi.json` or `GET /api/orders/openapi.json`).
 
-**Phase 2 (planned, not binding yet):** the backend adds `CATALOG_INTERNAL_URL` and `ORDER_INTERNAL_URL` (zones;
-`CATALOG_INTERNAL_URL` also for order-service), `INTERNAL_API_TOKEN` (both services) and `DEMO_ORDERS_ENABLED`
+catalog-service also needs `INTERNAL_API_TOKEN`, which order-service will send as `X-Internal-Token` on its
+`/internal` calls. A value that is set must be at least 32 characters; production won't start without one, and
+elsewhere an unset value falls back to a built-in development token.
+
+**Phase 2 (planned, not binding yet):** the backend adds `ORDER_INTERNAL_URL` (zones), `CATALOG_INTERNAL_URL` for
+checkout, account, admin and order-service, `INTERNAL_API_TOKEN` for order-service, and `DEMO_ORDERS_ENABLED`
 (order-service, dev and CI only). They become binding here in the change that introduces them; see
 [backend/integration.md](backend/integration.md) and [backend/deployment.md](backend/deployment.md).
 
@@ -154,7 +162,8 @@ Zones only check that it exists (proxy) and forward the whole `Cookie` header to
 - **Account linking is off.** A Google sign-in for an email registered with a password fails, and `/login` shows
   "That email uses a password — sign in with email instead."
 - **Admins**
-  - Created only with `npm run admin:create` (local) or `node dist/scripts/create-admin.js` (prod, Session Manager).
+  - Created only with `npm run admin:create` (local) or `node dist/scripts/create-admin.js` (prod: Session Manager on
+    AWS, SSH on the VM).
   - `/admin/login` signs in with email/password.
   - If the user is not an admin, the page shows "This account doesn't have admin access" with a Sign out button. No
     redirect loop.
@@ -187,7 +196,9 @@ Zones only check that it exists (proxy) and forward the whole `Cookie` header to
 ## 8. Docker
 
 - **Zones**
-  - Use `# syntax=docker/dockerfile:1`, multi-stage on `node:24-alpine`, built for **linux/arm64** in CI.
+  - Use `# syntax=docker/dockerfile:1`, multi-stage on `node:24-alpine`, platform-neutral (no `--platform` in `FROM`).
+    `deploy-app.yml` builds natively for the deploy target: `VPS_PLATFORM` for the VM (**linux/amd64** today, on
+    `ubuntu-24.04`), **linux/arm64** for the AWS t4g host or a build-only run (on `ubuntu-24.04-arm`).
   - Install with `RUN --mount=type=secret,id=npm_token,env=NODE_AUTH_TOKEN npm ci`.
   - Build with `ARG GIT_SHA`, then `next build`.
   - The runtime stage copies `.next/standalone`, `.next/static` and `public`, runs as non-root (uid 1001), and sets
