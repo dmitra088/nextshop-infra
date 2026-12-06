@@ -494,45 +494,51 @@ workspace keeps linking the local kit ([local-dev.md](local-dev.md#working-on-th
 
 ## GitHub Actions minutes
 
-All ten repos are private on GitHub Free, which includes **2,000 Actions minutes a month** for the whole account, plus
-500 MB of storage that Packages and Actions artifacts share. GitHub rounds each job up to a whole minute.
+All eleven repos are public, and GitHub-hosted standard runners are free in public repos: there's no monthly quota of
+minutes and no bill. Every workflow runs on `ubuntu-24.04` (x64), including the deploys to the Oracle VM, whose
+`VPS_PLATFORM` is `linux/amd64`. A deploy to AWS (t4g) would build on `ubuntu-24.04-arm` (arm64) instead. In a public
+repo both runners have 4 vCPUs and 16 GB.
 
-The deploy workflow runs on `ubuntu-24.04-arm`, an arm64 standard runner (2 vCPUs and 8 GB in a private repo). Private
-repos have been able to use those since 2026-01-29, and their minutes come out of the same 2,000. The other workflows
-run on `ubuntu-24.04` (x64).
+Two limits still apply:
 
-**When the minutes run out** and there's no payment method on the account, Actions stops in the private repos until
-the next billing cycle: no CI, no deploys, no re-run rollbacks. The host rollback (`deploy.sh`) still works. With a
-payment method, minutes beyond the 2,000 are billed (list price per minute in October 2026: $0.005 for Linux arm64,
-$0.006 for Linux x64). To cap that, create a budget for Actions under **Settings → Billing and licensing → Budgets and
-alerts** with **Stop usage when budget limit is reached** ticked; a budget without it only sends alerts. GitHub now
-calls this a budget; older pages say spending limit. On the same page, turn on the included-usage alerts, which email
-you at 90% and 100% of the included minutes.
+- **Packages storage and transfer.** The two kits are private packages, so their versions count against GitHub Free's
+  500 MB of storage, which Packages shares with private repos' Actions artifacts. A kit version is well under 1 MB.
+  Downloads by Actions with `GITHUB_TOKEN` are free; `npm install` on a PC (with `gh auth token`) counts against 1 GB
+  of transfer a month.
+- **Concurrency.** GitHub Free runs at most 20 jobs at a time across the account; the rest wait in the queue.
 
-**Check usage:** github.com → your avatar → **Settings → Billing and licensing → Usage**, filtered to Actions. GitHub
-doesn't publish how fast arm64 jobs draw down the 2,000, so check after the first few real deploys.
+**If a repo goes private again,** its workflows draw on GitHub Free's included Actions usage, **$12 a month** for the
+whole account (until 28 October 2026 it was counted as 2,000 minutes; $12 buys the same 2,000 minutes of Linux x64, or
+about 2,400 of arm64). GitHub rounds each job up to a whole minute, and a private repo's runners have 2 vCPUs and 8 GB
+(arm64 included: private repos have been able to use those since 29 January 2026). When the included usage runs out
+and there's no payment method on the account, Actions stops in the private repos until the next billing cycle: no CI,
+no deploys, no re-run rollbacks. The host rollback (`deploy.sh`) still works. With a payment method, usage beyond the
+$12 is billed (list prices per minute since 1 January 2026: $0.006 for Linux x64, $0.005 for Linux arm64). To cap that,
+create a budget for Actions under **Settings → Billing & Licensing → Budgets and alerts** with **Stop usage when budget
+limit is reached** ticked; a budget without it only sends alerts. On the same page, switch on **Receive alerts when my
+included usage reaches 90% and 100%** (it's opt-in). Usage is under **Settings → Billing & Licensing → Usage**,
+filtered to Actions.
 
-**Where minutes go:**
+**Where the run time goes:**
 
-| Workflow | When it runs | Rough cost |
+| Workflow | When it runs | Rough run time |
 |---|---|---|
 | App and kit `ci.yml` | Pull requests and manual runs only; skips docs-only changes; cancels superseded runs | 3–5 min per run |
-| `deploy-app.yml` (via each app's `deploy.yml`) | Every push to `main` of a repo with `DEPLOY_ENABLED=true` | Build-only runs (measured 2026-10-20): about 1 min for auth-service, 2–2.5 min per zone. A real deploy adds the push, the host deploy and the CloudFront check. |
+| `deploy-app.yml` (via each app's `deploy.yml`) | Every push to `main` of a repo with `DEPLOY_ENABLED=true` | Build-only runs (measured 2026-10-20): about 1 min for auth-service, 2–2.5 min per zone. A real deploy adds shipping the image, the host deploy and the smoke test through the public URL. |
 | Kit `release.yml` | `v*` tags only | 2–3 min |
 | nextshop-infra `ci.yml` | Pull requests and manual runs | 2–3 min |
 | `sync-host.yml`, `stack-deploy.yml` | Manual, and pushes to `deploy/**` (sync) | 1–3 min |
 | `smoke.yml` | Daily at 02:17 UTC, and by hand | about 1 min per run, so about 30 min a month |
 | Dependabot | Monthly, grouped, so a few PRs a month (each runs CI) | a few CI runs |
 
-Twenty deploys, a dozen PRs and the daily smoke test come to roughly 200–350 minutes a month, well inside the
-allowance.
+Twenty deploys, a dozen PRs and the daily smoke test come to roughly 200–350 minutes a month: about $1.20–$2.10 of
+the $12 if the repos went private.
 
-**If it runs short:**
+**If they did, and the included usage ran short:**
 
-- Batch changes: every push to `main` is a full arm64 image build and deploy.
+- Batch changes: every push to `main` is a full image build and deploy.
 - Keep catalog-service and order-service deploys off until Phase 2 (they are by default).
 - Make `smoke.yml`'s schedule weekly instead of daily.
-- Don't keep re-running a flaky run; fix the cause. Every workflow here is a single job, so each re-run costs a full
-  run.
+- Don't keep re-running a flaky run; fix the cause. A re-run of the failed job still costs a whole run of that job.
 - As a last resort, add a payment method with a small Actions budget (**Stop usage** ticked), or make the repos public
-  (standard runners are free in public repos).
+  again.
