@@ -51,10 +51,10 @@ header against `X-Forwarded-Host`, which Caddy sets to the public host) is what 
 
 ### Services (Express 5, TypeScript, ESM)
 
-| Service | Owns | Health | Phase 1 |
+| Service | Owns | Health | Status |
 |---|---|---|---|
 | auth-service | `/api/auth` | `/api/auth/ok` (Better Auth), `/healthz` inside the network | Live: Better Auth, `auth_db`, mail, admin CLI |
-| catalog-service | `/api/catalog` | `/api/catalog/healthz` | Skeleton; deploys in Phase 2 |
+| catalog-service | `/api/catalog` | `/api/catalog/healthz` | Built: `catalog_db`, public reads, admin products and stock; deploys in Phase 2 |
 | order-service | `/api/orders` | `/api/orders/healthz` | Skeleton; deploys in Phase 2 |
 
 They share **service-kit** (`@dmitra088/nextshop-service-kit`): zod env validation, pino logging, error handling,

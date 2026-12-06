@@ -64,7 +64,7 @@ All eleven repos are public.
 | [nextshop-account](https://github.com/dmitra088/nextshop-account) | `zones/account` | `/account/*` | 3102 |
 | [nextshop-admin](https://github.com/dmitra088/nextshop-admin) | `zones/admin` | `/admin/*`: sign-in and a basic dashboard | 3103 |
 | [nextshop-auth-service](https://github.com/dmitra088/nextshop-auth-service) | `services/auth-service` | Better Auth on Express: sessions, Google and email sign-in, reset mail, admin CLI | 4000 |
-| [nextshop-catalog-service](https://github.com/dmitra088/nextshop-catalog-service) | `services/catalog-service` | Skeleton; replaces the mock catalog in Phase 2 | 4001 |
+| [nextshop-catalog-service](https://github.com/dmitra088/nextshop-catalog-service) | `services/catalog-service` | Catalog API on `catalog_db`: departments, products, search, and admin products and stock. The storefront's catalog pages and the mobile app read it | 4001 |
 | [nextshop-order-service](https://github.com/dmitra088/nextshop-order-service) | `services/order-service` | Skeleton; replaces the order cookies in Phase 2 | 4002 |
 | [nextshop-mobile](https://github.com/dmitra088/nextshop-mobile) | `mobile` | React Native app (Expo SDK 58) for iOS and Android: sign-in and catalog on auth-service and catalog-service, the rest on device mock data | 8081 (Metro) |
 

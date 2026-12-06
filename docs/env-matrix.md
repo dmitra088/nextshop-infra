@@ -61,8 +61,8 @@ files before it evaluates the config, so a local build with `PUBLIC_URL` in one 
 
 ## catalog-service and order-service
 
-Skeletons in Phase 1: they run locally, and their production containers sit behind the compose `phase2` profile until
-their deploys are switched on.
+Neither is deployed yet: they run locally, and their production containers sit behind the compose `phase2` profile
+until their deploys are switched on.
 
 | Variable | Local | CI | Production (Phase 2) | Notes |
 |---|---|---|---|---|
